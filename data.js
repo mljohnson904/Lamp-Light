@@ -218,17 +218,16 @@ const MIDDAY_PROMPTS = [
   "Ask God where you can serve someone before 4pm.",
 ];
 
-// "Words to live by" for the Husband & Dad card. Charlie Kirk lines are taken from
-// published reporting; paraphrases are marked as such. Rotates with Scripture.
-const FAMILY_SAYINGS = [
-  { text: "Get married and have kids. You won't regret it.", who: "Charlie Kirk, Instagram post on his daughter's birthday" },
-  { text: "Husbands, love your wives, as Christ loved the church and gave himself up for her.", who: "Ephesians 5:25" },
-  { text: "If you want to have a happy life, get married and have children.", who: "Charlie Kirk's most common message, per the Institute for Family Studies" },
-  { text: "Fathers, do not provoke your children to anger, but bring them up in the discipline and instruction of the Lord.", who: "Ephesians 6:4" },
-  { text: "Fatherhood is \"a source of immense joy and meaning and beauty.\"", who: "Charlie Kirk, December 2022" },
-  { text: "As for me and my house, we will serve the Lord.", who: "Joshua 24:15" },
-  { text: "My kids matter more than my following. (paraphrase)", who: "Charlie Kirk, days before his death, per Fox News" },
-  { text: "Behold, children are a heritage from the Lord, the fruit of the womb a reward.", who: "Psalm 127:3" },
-  { text: "Have more kids than you can afford.", who: "Charlie Kirk, as recalled by Erika Kirk" },
-  { text: "Healthy marriages are fertile soil to grow kids in Christian faith. (paraphrase)", who: "Charlie Kirk's argument, per Deseret News" },
-];
+// Bible verses on marriage and fatherhood for the Husband & Dad card (ESV text loads from the API).
+const FAMILY_VERSES = [
+  ["Ephesians 5:25","EPH.5.25"],["Ephesians 6:4","EPH.6.4"],["Joshua 24:15","JOS.24.15"],
+  ["Psalm 127:3","PSA.127.3"],["Proverbs 22:6","PRO.22.6"],["Colossians 3:19","COL.3.19"],
+  ["Deuteronomy 6:6-7","DEU.6.6-7"],["1 Peter 3:7","1PE.3.7"],["Proverbs 18:22","PRO.18.22"],
+  ["Colossians 3:21","COL.3.21"],["Ecclesiastes 4:9-10","ECC.4.9-10"],["Psalm 103:13","PSA.103.13"],
+  ["Proverbs 20:7","PRO.20.7"],["1 Corinthians 13:4-5","1CO.13.4-5"],["Proverbs 31:10-11","PRO.31.10-11"],
+  ["Genesis 2:24","GEN.2.24"],["Proverbs 14:26","PRO.14.26"],["Ephesians 4:32","EPH.4.32"],
+  ["Proverbs 3:11-12","PRO.3.11-12"],["Psalm 78:4","PSA.78.4"],["Colossians 3:12-14","COL.3.12-14"],
+  ["3 John 4","3JN.1.4"],["Proverbs 15:1","PRO.15.1"],["Mark 10:9","MRK.10.9"],
+  ["James 1:19-20","JAS.1.19-20"],["Proverbs 31:28-29","PRO.31.28-29"],["Ecclesiastes 4:12","ECC.4.12"],
+  ["Psalm 128:3-4","PSA.128.3-4"],["1 Corinthians 16:13-14","1CO.16.13-14"],["Galatians 6:9","GAL.6.9"],
+].map(([ref, y]) => ({ ref, y }));
