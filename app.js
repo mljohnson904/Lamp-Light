@@ -2,7 +2,13 @@
 const KEY = "lamp-light-v1";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const bookById = Object.fromEntries(BOOKS.map(b => [b.id, b]));
+// Library = built-in books + books the user added, minus books they hid.
+const MY_SHELF = SHELVES.length;
+const shelfNames = () => [...SHELVES, "My Books"];
+const allBooks = () => BOOKS.concat((S.custom || []).map(c => Object.assign({}, c, { shelves: [c.shelf], custom: true })));
+const libBooks = () => allBooks().filter(b => !S.hidden[b.id]);
+let bookById = {};
+const refreshBooks = () => { bookById = Object.fromEntries(allBooks().map(b => [b.id, b])); };
 
 // ---------- icons ----------
 const I = {
@@ -43,16 +49,18 @@ const SHELF_STYLE = [
   { c: ["#3d3a2a", "#1c1a12"], i: "brief" },   // Business & Leadership
   { c: ["#5c2f40", "#2a1520"], i: "rings" },   // Marriage & Relationships
   { c: ["#6b5220", "#2e2208"], i: "star" },    // Faith, Culture & Freedom
+  { c: ["#3b4150", "#1a1d25"], i: "pen" },     // My Books (added by the user)
 ];
 
 function defaults() {
   return {
     settings: { name: "", role: "", translation: "web", esvKey: "", times: { am: "06:00", mid: "12:00", pm: "20:30" }, onboarded: false },
     family: [],
-    books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}
+    books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}, hidden: {}, custom: []
   };
 }
 let S = load();
+refreshBooks();
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
@@ -189,7 +197,7 @@ const ring = (pct, size = 96, label = "") => {
     <div class="n"><div><b>${Math.round(pct)}%</b><br><span>${label}</span></div></div></div>`;
 };
 function coverHTML(b, cls = "") {
-  const st = SHELF_STYLE[b.shelves.find(i => i !== 8) ?? 8] || SHELF_STYLE[0];
+  const st = SHELF_STYLE[b.shelves.find(i => i !== 8) ?? 8] || SHELF_STYLE[MY_SHELF];
   const s = S.books[b.id] || {};
   return `<div class="cover ${cls}" style="background:linear-gradient(160deg,${st.c[0]},${st.c[1]})">
     <div class="ic" style="color:rgba(255,255,255,.8)">${icon(st.i, 16, 1.6)}</div>
@@ -222,12 +230,12 @@ function today(_, el) {
   const v = todayVerse(), k = dkey(), n = S.notes[k] || {};
   const h = new Date().getHours();
   const greet = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  const reading = BOOKS.filter(b => S.books[b.id]?.status === "reading");
-  const matched = v.books.map(id => bookById[id]).filter(Boolean);
+  const reading = libBooks().filter(b => S.books[b.id]?.status === "reading");
+  const matched = v.books.filter(id => !S.hidden[id]).map(id => bookById[id]).filter(Boolean);
   const open = S.prayers.filter(p => !p.answered).length;
   const answered = S.prayers.filter(p => p.answered).length;
   const prayed = S.prayedOn[k];
-  const finished = BOOKS.filter(b => S.books[b.id]?.status === "done").length;
+  const finished = libBooks().filter(b => S.books[b.id]?.status === "done").length;
   const fv = todayFamilyVerse();
 
   el.innerHTML = `
@@ -249,8 +257,8 @@ function today(_, el) {
       <div class="stat"><b>${finished}</b><span>books finished</span></div>
     </div>
 
-    <div class="sec"><h2>Read alongside</h2><span class="meta">${esc(v.theme)}</span></div>
-    <div class="shelf-row">${matched.map(bookTile).join("")}</div>
+    ${matched.length ? `<div class="sec"><h2>Read alongside</h2><span class="meta">${esc(v.theme)}</span></div>
+    <div class="shelf-row">${matched.map(bookTile).join("")}</div>` : ""}
 
     ${reading.length ? `<div class="sec"><h2>Continue reading</h2><a class="meta" href="#books">Library</a></div>
       <div class="shelf-row">${reading.map(contCard).join("")}</div>` : ""}
@@ -415,36 +423,45 @@ function delPrayer(id) { if (confirm("Delete this request?")) { S.prayers = S.pr
 let bookFilter = "all", bookQuery = "";
 const st = id => S.books[id]?.status || "want";
 function books(arg, el) {
+  if (arg === "hidden") return hiddenPage(el);
   if (arg !== undefined && arg !== "") return shelfPage(+arg, el);
-  const done = BOOKS.filter(b => st(b.id) === "done").length, reading = BOOKS.filter(b => st(b.id) === "reading");
+  const L = libBooks(), N = L.length;
+  const done = L.filter(b => st(b.id) === "done").length, reading = L.filter(b => st(b.id) === "reading");
+  const shelvesUsed = shelfNames().filter((_, i) => L.some(b => b.shelves.includes(i))).length;
+  const hiddenN = Object.keys(S.hidden).filter(id => S.hidden[id] && bookById[id]).length;
   el.innerHTML = `
-    <div class="eyebrow">${BOOKS.length} books · ${SHELVES.length} shelves</div><h1 class="title">Library</h1>
+    <div class="spread"><div class="eyebrow">${N} books · ${shelvesUsed} shelves</div>
+      <button class="chip gold" style="border:0" onclick="addBookSheet()">${icon("plus", 13, 2.6)} Add a book</button></div>
+    <h1 class="title">Library</h1>
     <p class="subtitle">Hand-picked books on faith, theology, family, leadership, and culture.</p>
-    <div class="card ringwrap">${ring(done / BOOKS.length * 100, 96, "finished")}
-      <div class="grow"><div class="h3">${done} of ${BOOKS.length} read</div>
-        <div class="small muted" style="margin:2px 0 12px">${reading.length} in progress · ${BOOKS.length - done - reading.length} to go</div>
+    <div class="card ringwrap">${ring(N ? done / N * 100 : 0, 96, "finished")}
+      <div class="grow"><div class="h3">${done} of ${N} read</div>
+        <div class="small muted" style="margin:2px 0 12px">${reading.length} in progress · ${N - done - reading.length} to go</div>
         <div class="row">${reading.length ? `<span class="chip gold">${icon("book", 13, 2)} ${reading.length} reading</span>` : `<span class="chip">Tap a book to start</span>`}</div></div></div>
     <div class="search">${icon("search", 18, 2)}<input id="bq" placeholder="Search titles or authors" value="${esc(bookQuery)}" autocomplete="off"></div>
     <div class="seg">${[["all", "All"], ["reading", "Reading"], ["want", "To read"], ["done", "Finished"]].map(([k, l]) =>
       `<button class="${bookFilter === k ? "on" : ""}" onclick="bookFilter='${k}';rerender()">${l}</button>`).join("")}</div>
-    <div id="shelves"></div>`;
+    <div id="shelves"></div>
+    ${hiddenN ? `<a class="btn block" href="#books/hidden" style="margin-top:26px;background:none">${hiddenN} hidden book${hiddenN === 1 ? "" : "s"} · Manage</a>` : ""}`;
   const draw = () => {
     const q = bookQuery.toLowerCase().trim();
     const out = $("#shelves");
     if (q || bookFilter !== "all") {
-      const list = BOOKS.filter(b => (bookFilter === "all" || st(b.id) === bookFilter) && (!q || (b.title + " " + b.author).toLowerCase().includes(q)));
+      const list = L.filter(b => (bookFilter === "all" || st(b.id) === bookFilter) && (!q || (b.title + " " + b.author).toLowerCase().includes(q)));
       out.innerHTML = list.length ? `<div class="sec"><h2>${q ? "Results" : { reading: "Reading", want: "To read", done: "Finished" }[bookFilter]}</h2><span class="meta">${list.length}</span></div>
         <div class="grid">${list.map(bookTile).join("")}</div>`
-        : `<div class="card flat empty" style="margin-top:18px">${icon("search", 30, 1.5)}No books match.</div>`;
+        : `<div class="card flat empty" style="margin-top:18px">${icon("search", 30, 1.5)}No books match.${q ? `<br><button class="ghost" onclick="addBookSheet(bookQuery)">Add "${esc(bookQuery)}" to my library</button>` : ""}</div>`;
       return;
     }
+    const order = [MY_SHELF, ...SHELVES.map((_, i) => i)];
     out.innerHTML = (reading.length ? `<div class="sec"><h2>Continue reading</h2><span class="meta">${reading.length}</span></div>
         <div class="shelf-row">${reading.map(contCard).join("")}</div>` : "") +
-      SHELVES.map((name, i) => {
-        const list = BOOKS.filter(b => b.shelves.includes(i));
+      order.map(i => {
+        const list = L.filter(b => b.shelves.includes(i));
+        if (!list.length) return "";
         const d = list.filter(b => st(b.id) === "done").length;
         const ss = SHELF_STYLE[i];
-        return `<div class="sec"><h2 style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold)">${icon(ss.i, 18, 2)}</span>${esc(name)}</h2>
+        return `<div class="sec"><h2 style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold)">${icon(ss.i, 18, 2)}</span>${esc(shelfNames()[i])}</h2>
           <a class="meta" href="#books/${i}">${d}/${list.length} · See all</a></div>
           <div class="shelf-row">${list.map(bookTile).join("")}</div>`;
       }).join("");
@@ -453,11 +470,54 @@ function books(arg, el) {
   $("#bq").addEventListener("input", e => { bookQuery = e.target.value; draw(); });
 }
 function shelfPage(i, el) {
-  const list = BOOKS.filter(b => b.shelves.includes(i)), d = list.filter(b => st(b.id) === "done").length;
+  const list = libBooks().filter(b => b.shelves.includes(i)), d = list.filter(b => st(b.id) === "done").length;
   el.innerHTML = `<button class="ghost" onclick="go('books')">${icon("back", 18, 2.2)} Library</button>
-    <div class="eyebrow" style="margin-top:6px">Shelf</div><h1 class="title">${esc(SHELVES[i])}</h1>
+    <div class="eyebrow" style="margin-top:6px">Shelf</div><h1 class="title">${esc(shelfNames()[i] || "Shelf")}</h1>
     <p class="subtitle">${d} of ${list.length} finished</p>
     <div class="grid">${list.map(bookTile).join("")}</div>`;
+}
+function hiddenPage(el) {
+  const list = allBooks().filter(b => S.hidden[b.id]);
+  el.innerHTML = `<button class="ghost" onclick="go('books')">${icon("back", 18, 2.2)} Library</button>
+    <div class="eyebrow" style="margin-top:6px">Not in your library</div><h1 class="title">Hidden books</h1>
+    <p class="subtitle">These won't appear in your shelves, counts, or daily suggestions. Bring any back anytime.</p>
+    <div class="card flat list">${list.length ? list.map(b => `<div class="li"><div class="grow"><div style="font-weight:600">${esc(b.title)}</div><div class="xs muted">${esc(b.author)}</div></div>
+      <button onclick="toggleHidden('${b.id}')">Show</button></div>`).join("") : `<div class="empty">No hidden books.</div>`}</div>`;
+}
+function toggleHidden(id) {
+  if (S.hidden[id]) delete S.hidden[id]; else S.hidden[id] = true;
+  save(); document.querySelectorAll(".sheet").forEach(x => x.remove());
+  toast(S.hidden[id] ? "Hidden from your library" : "Back in your library"); rerender();
+}
+function addBookSheet(prefill = "") {
+  const el = document.createElement("div"); el.className = "sheet";
+  el.onclick = e => { if (e.target === el) el.remove(); };
+  el.innerHTML = `<div><div class="grabber"></div>
+    <div class="eyebrow">My library</div><div class="title" style="font-size:26px;margin:6px 0 14px">Add a book</div>
+    <div class="field"><label>Title</label><input id="nb-title" value="${esc(prefill)}" placeholder="Book title"></div>
+    <div class="field"><label>Author</label><input id="nb-author" placeholder="Author"></div>
+    <div class="field"><label>Shelf</label><select id="nb-shelf">${shelfNames().map((n, i) => `<option value="${i}" ${i === MY_SHELF ? "selected" : ""}>${esc(n)}</option>`).join("")}</select></div>
+    <div class="field"><label>Chapters (optional)</label><input id="nb-total" inputmode="numeric" placeholder="From the table of contents"></div>
+    <div class="row" style="margin-top:16px"><button style="flex:1" onclick="this.closest('.sheet').remove()">Cancel</button>
+      <button class="primary" style="flex:2" id="nb-save">Add to library</button></div></div>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.querySelector(prefill ? "#nb-author" : "#nb-title").focus(), 300);
+  el.querySelector("#nb-save").onclick = () => {
+    const title = el.querySelector("#nb-title").value.trim();
+    if (!title) return el.querySelector("#nb-title").focus();
+    const id = "my-" + Date.now().toString(36);
+    S.custom.push({ id, title, author: el.querySelector("#nb-author").value.trim() || "Unknown author", shelf: +el.querySelector("#nb-shelf").value, added: dkey() });
+    const total = parseInt(el.querySelector("#nb-total").value, 10);
+    if (total > 0) S.books[id] = { status: "want", unit: "ch", cur: 0, total, pct: 0, progress: "", note: "" };
+    save(); refreshBooks(); el.remove(); bookQuery = ""; bookFilter = "all"; toast("Added to your library");
+    if (location.hash !== "#books") go("books"); else render();
+    setTimeout(() => openBook(id), 250);
+  };
+}
+function deleteCustom(id) {
+  if (!confirm("Delete this book and its notes from your library?")) return;
+  S.custom = S.custom.filter(c => c.id !== id); delete S.books[id]; save(); refreshBooks();
+  document.querySelectorAll(".sheet").forEach(x => x.remove()); toast("Book deleted"); rerender();
 }
 function openBook(id) {
   const b = bookById[id], s = S.books[id] || { status: "want", progress: "", pct: 0, note: "" };
@@ -468,7 +528,7 @@ function openBook(id) {
     <div class="grabber"></div>
     ${GUIDES[id] ? `<button class="primary block" style="margin-bottom:16px" onclick="go('guide/${id}')">${icon("book", 18, 2)} Open chapter guide · ${GUIDES[id].ch.length} chapters</button>` : ""}
     <div style="display:flex;gap:18px;align-items:flex-end;margin-bottom:18px">${coverHTML(b, "lg")}
-      <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(SHELVES[i])).join(" · ")}</div>
+      <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(shelfNames()[i])).join(" · ")}</div>
         <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
         <div class="text2 small">${esc(b.author)}</div></div></div>
     ${STUDY[id] ? `<div class="card flat" style="margin-bottom:16px">
@@ -501,7 +561,10 @@ function openBook(id) {
     ${verses.length ? `<div class="field"><label>Related Scripture</label><div class="row">${verses.map(v =>
       `<a class="chip gold" href="${youversion(v.y)}" target="_blank" rel="noopener">${esc(v.ref)}</a>`).join("")}</div></div>` : ""}
     ${s.started ? `<p class="xs muted">Started ${nice(s.started)}${s.finished ? " · Finished " + nice(s.finished) : ""}</p>` : ""}
-    <div class="row" style="margin-top:16px"><button style="flex:1" onclick="this.closest('.sheet').remove()">Close</button>
+    <div style="margin-top:8px">${b.custom
+      ? `<button class="ghost" style="color:var(--rose)" onclick="deleteCustom('${id}')">${icon("x", 15, 2.2)} Delete this book</button>`
+      : `<button class="ghost" style="color:var(--muted)" onclick="toggleHidden('${id}')">${S.hidden[id] ? "Show in my library" : "Hide from my library"}</button>`}</div>
+    <div class="row" style="margin-top:12px"><button style="flex:1" onclick="this.closest('.sheet').remove()">Close</button>
       <button class="primary" style="flex:2" id="b-save">Save</button></div></div>`;
   document.body.appendChild(el);
   let status = s.status, unit = s.unit || "ch", pct = s.pct || 0;
@@ -767,7 +830,7 @@ function importData(file) {
   if (!file) return;
   file.text().then(t => {
     try { const d = JSON.parse(t); if (!d.notes || !d.prayers) throw 0;
-      if (confirm("Replace what's on this phone with this backup?")) { S = Object.assign(defaults(), d); save(); toast("Restored"); render(); }
+      if (confirm("Replace what's on this phone with this backup?")) { S = Object.assign(defaults(), d); save(); refreshBooks(); toast("Restored"); render(); }
     } catch { alert("That file isn't a Lamp & Light backup."); }
   });
 }
