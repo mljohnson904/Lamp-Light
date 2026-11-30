@@ -127,7 +127,7 @@ function render() {
   window.scrollTo(0, 0);
 }
 function rerender() { const y = scrollY; render(); scrollTo(0, y); }
-addEventListener("hashchange", render);
+addEventListener("hashchange", () => { document.querySelectorAll(".sheet").forEach(x => x.remove()); render(); });
 
 // ---------- shared pieces ----------
 const ring = (pct, size = 96, label = "") => {
@@ -410,12 +410,22 @@ function openBook(id) {
       <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(SHELVES[i])).join(" · ")}</div>
         <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
         <div class="text2 small">${esc(b.author)}</div></div></div>
+    ${STUDY[id] ? `<div class="card flat" style="margin-bottom:16px">
+      <div class="eyebrow" style="margin-bottom:6px">Summary</div>
+      <p style="margin:0;font:400 16.5px/1.6 var(--serif);color:#efe9dc">${esc(STUDY[id].s)}</p>
+      ${STUDY[id].g ? `<p class="xs muted" style="margin:8px 0 0">General overview. Confirm details as you read.</p>` : ""}
+    </div>` : ""}
     <div class="seg">${[["want", "To read"], ["reading", "Reading"], ["done", "Finished"]].map(([k, l]) =>
       `<button class="${s.status === k ? "on" : ""}" data-s="${k}">${l}</button>`).join("")}</div>
     <div class="field" style="margin-top:18px"><label>Where I am</label><input id="b-prog" value="${esc(s.progress)}" placeholder="e.g. Chapter 4 or page 112"></div>
     <div class="field"><div class="spread"><label style="margin:0 0 0 2px">Progress</label><b class="ref" id="b-pctv">${s.pct || 0}%</b></div>
       <input id="b-pct" type="range" min="0" max="100" step="5" value="${s.pct || 0}"></div>
     <div class="field"><label>My notes on this book</label><textarea id="b-note" placeholder="Key ideas, quotes, questions…">${esc(s.note)}</textarea></div>
+    ${STUDY[id] ? `<div class="field"><label>Reflection questions</label>${STUDY[id].q.map((q, i) => `
+      <div class="card flat" style="padding:14px;margin-bottom:10px">
+        <div style="display:flex;gap:10px"><span class="ref" style="flex:none">${i + 1}.</span><div style="font-weight:600">${esc(q)}</div></div>
+        <textarea data-q="${i}" placeholder="My answer…" style="min-height:62px;margin-top:10px">${esc((s.answers || [])[i])}</textarea>
+      </div>`).join("")}</div>` : ""}
     ${verses.length ? `<div class="field"><label>Related Scripture</label><div class="row">${verses.map(v =>
       `<a class="chip gold" href="${youversion(v.y)}" target="_blank" rel="noopener">${esc(v.ref)}</a>`).join("")}</div></div>` : ""}
     ${s.started ? `<p class="xs muted">Started ${nice(s.started)}${s.finished ? " · Finished " + nice(s.finished) : ""}</p>` : ""}
@@ -431,7 +441,8 @@ function openBook(id) {
   el.querySelector("#b-save").onclick = () => {
     const pct = +el.querySelector("#b-pct").value;
     if (pct > 0 && status === "want") status = "reading";
-    const rec = Object.assign({}, s, { status, pct, progress: el.querySelector("#b-prog").value.trim(), note: el.querySelector("#b-note").value.trim() });
+    const rec = Object.assign({}, s, { status, pct, progress: el.querySelector("#b-prog").value.trim(), note: el.querySelector("#b-note").value.trim(),
+      answers: [...el.querySelectorAll("[data-q]")].map(t => t.value.trim()) });
     if (status !== "want" && !rec.started) rec.started = dkey();
     rec.finished = status === "done" ? (rec.finished || dkey()) : null;
     S.books[id] = rec; save(); el.remove(); toast(status === "done" ? "Finished. Well done!" : "Saved"); rerender();
@@ -445,8 +456,8 @@ function settings(_, el) {
     <div class="sec" style="margin-top:0"><h2>You &amp; your family</h2></div>
     <div class="card flat">
       <div class="field" style="margin-top:0"><label>Your name</label><input id="s-name" value="${esc(S.settings.name)}"></div>
-      ${S.family.map(f => `<div class="field"><label>${f.id === "wife" ? "Wife" : "Child"}</label><input data-f="${f.id}" value="${esc(f.label)}"></div>`).join("")}
-      <p class="xs muted" style="margin:0">Tip: use their names, like "Sarah (wife)."</p>
+      ${S.family.map(f => `<div class="field"><label>${({ wife: "Wife", d15: "Daughter (15)", s14: "Son (14)", d9: "Daughter (9)" })[f.id] || "Family"}</label><input data-f="${f.id}" value="${esc(f.label)}"></div>`).join("")}
+      <p class="xs muted" style="margin:0">Type their first names. Names stay on this phone only.</p>
     </div>
     <div class="sec"><h2>Scripture</h2></div>
     <div class="card flat">
