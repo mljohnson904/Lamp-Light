@@ -865,7 +865,8 @@ function settings(_, el) {
     </div>
     <div class="sec"><h2>Help</h2></div>
     <div class="card flat"><p class="small text2" style="margin:0 0 12px">Questions, ideas, or something not working? We'd love to hear from you.</p>
-      <a class="btn block" href="mailto:fourthwatchlabs@gmail.com?subject=${encodeURIComponent("Lamp & Light support")}">Contact support</a>
+      <div class="row"><a class="btn" style="flex:1" href="start.html">Getting started</a>
+        <a class="btn" style="flex:1" href="mailto:fourthwatchlabs@gmail.com?subject=${encodeURIComponent("Lamp & Light support")}">Contact support</a></div>
       <p class="xs muted" style="margin:10px 0 0">Lamp &amp; Light is made by Fourth Watch Labs · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></p></div>
     <div class="sec"><h2>Export</h2></div>
     <div class="card flat">
