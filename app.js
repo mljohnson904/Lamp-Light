@@ -823,7 +823,7 @@ function settings(_, el) {
       ${Cloud.signedIn ? `<div class="spread"><div><b>${esc(Cloud.email)}</b><div class="xs" id="sync-status">${syncLabel()}</div></div></div>
         <div class="row" style="margin-top:14px"><button style="flex:1" onclick="Cloud.sync()">Sync now</button><button style="flex:1" onclick="signOutNow()">Sign out</button></div>`
       : `<p class="small text2" style="margin:0 0 12px">Sign in to back up your notes, prayers, and progress, and use them on another device. Free.</p>
-        <button class="primary block" onclick="signInSheet()">Sign in with email</button>`}
+        <div class="row"><button class="primary" style="flex:1" onclick="signInSheet(null, 'signup')">Create account</button><button style="flex:1" onclick="signInSheet()">Sign in</button></div>`}
     </div>
     <div class="sec"><h2>Export</h2></div>
     <div class="card flat">

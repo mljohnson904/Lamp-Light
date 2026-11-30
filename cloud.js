@@ -31,7 +31,17 @@ const Cloud = {
   },
   withExpiry(s) { if (!s.expires_at) s.expires_at = Math.floor(Date.now() / 1000) + (s.expires_in || 3600); return s; },
 
-  // ---- sign in with an emailed code ----
+  // ---- email + password ----
+  async signUp(email, password) {
+    const s = await this.api("/auth/v1/signup", { method: "POST", body: JSON.stringify({ email, password }) }, false);
+    if (!s.access_token) throw new Error("Account created, but email confirmation is turned on in Supabase. Turn off 'Confirm email' to sign in right away.");
+    this.saveSession(this.withExpiry(s)); return s;
+  },
+  async signInPassword(email, password) {
+    const s = await this.api("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email, password }) }, false);
+    this.saveSession(this.withExpiry(s)); return s;
+  },
+  // ---- sign in with an emailed code (used once custom email is set up) ----
   sendCode(email) { return this.api("/auth/v1/otp", { method: "POST", body: JSON.stringify({ email, create_user: true }) }, false); },
   async verify(email, token) {
     const s = await this.api("/auth/v1/verify", { method: "POST", body: JSON.stringify({ type: "email", email, token }) }, false);
@@ -132,44 +142,45 @@ function syncLabel() {
   return `<span class="text2">Backed up · last sync ${esc(when)}</span>`;
 }
 
-// Sign-in sheet: email -> 6-digit code.
-function signInSheet(after) {
+// Sign-in sheet: create an account or sign in with email and password.
+function signInSheet(after, mode = "signin") {
   const el = document.createElement("div"); el.className = "sheet";
   el.onclick = e => { if (e.target === el) el.remove(); };
-  el.innerHTML = `<div><div class="grabber"></div>
-    <div class="eyebrow">Account</div><div class="title" style="font-size:26px;margin:6px 0 8px">Sign in to back up</div>
-    <p class="text2 small" style="margin:0 0 14px">We'll email you a code. No password needed. Your notes and prayers are private to your account.</p>
-    <div id="si-step1"><div class="field"><label>Email</label><input id="si-email" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com"></div>
-      <button class="primary block" id="si-send">Email me a code</button></div>
-    <div id="si-step2" style="display:none"><div class="field"><label>Code from your email</label>
-      <input id="si-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="font:600 24px var(--serif);letter-spacing:6px;text-align:center"></div>
-      <button class="primary block" id="si-verify">Sign in</button>
-      <button class="ghost block" id="si-back" style="margin-top:6px">Use a different email</button></div>
+  const paint = () => {
+    el.innerHTML = `<div><div class="grabber"></div>
+    <div class="eyebrow">Account</div><div class="title" style="font-size:26px;margin:6px 0 8px">${mode === "signup" ? "Create your account" : "Sign in"}</div>
+    <p class="text2 small" style="margin:0 0 14px">Back up your notes, prayers, and progress, and use them on any device. Your data is private to your account.</p>
+    <div class="seg" style="margin-bottom:6px"><button class="${mode === "signin" ? "on" : ""}" data-m="signin">Sign in</button><button class="${mode === "signup" ? "on" : ""}" data-m="signup">Create account</button></div>
+    <div class="field"><label>Email</label><input id="si-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="you@example.com"></div>
+    <div class="field"><label>Password${mode === "signup" ? " (at least 8 characters)" : ""}</label>
+      <input id="si-pass" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" placeholder="Password"></div>
+    ${mode === "signup" ? `<div class="field"><label>Confirm password</label><input id="si-pass2" type="password" autocomplete="new-password" placeholder="Password again"></div>` : ""}
+    <button class="primary block" id="si-go" style="margin-top:6px">${mode === "signup" ? "Create account" : "Sign in"}</button>
     <p class="xs muted" id="si-msg" style="min-height:18px;margin:10px 0 0"></p></div>`;
-  document.body.appendChild(el);
-  const q = s => el.querySelector(s), msg = t => q("#si-msg").textContent = t;
-  setTimeout(() => q("#si-email").focus(), 300);
-  q("#si-send").onclick = async () => {
-    const email = q("#si-email").value.trim();
-    if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Enter a valid email address.");
-    q("#si-send").disabled = true; msg("Sending…");
-    try { await Cloud.sendCode(email); q("#si-step1").style.display = "none"; q("#si-step2").style.display = ""; msg(`Code sent to ${email}. Check your inbox (and spam).`); setTimeout(() => q("#si-code").focus(), 100); }
-    catch (e) { msg("Couldn't send the code: " + e.message); }
-    q("#si-send").disabled = false;
+    const q = s => el.querySelector(s), msg = t => q("#si-msg").textContent = t;
+    el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const em = q("#si-email").value; mode = b.dataset.m; paint(); el.querySelector("#si-email").value = em; });
+    setTimeout(() => q("#si-email")?.focus(), 250);
+    q("#si-go").onclick = async () => {
+      const email = q("#si-email").value.trim(), pass = q("#si-pass").value;
+      if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Enter a valid email address.");
+      if (mode === "signup") {
+        if (pass.length < 8) return msg("Use at least 8 characters for your password.");
+        if (pass !== q("#si-pass2").value) return msg("The two passwords don't match.");
+      } else if (!pass) return msg("Enter your password.");
+      q("#si-go").disabled = true; msg(mode === "signup" ? "Creating your account…" : "Signing in…");
+      try {
+        if (mode === "signup") await Cloud.signUp(email, pass); else await Cloud.signInPassword(email, pass);
+        el.remove(); toast(mode === "signup" ? "Account created" : "Signed in");
+        await Cloud.sync({ firstTime: true });
+        if (after) after(); else rerender();
+      } catch (e) {
+        const m = e.message || "";
+        msg(/invalid login/i.test(m) ? "Email or password is incorrect." : /already registered/i.test(m) ? "That email already has an account. Switch to Sign in." : m);
+        q("#si-go").disabled = false;
+      }
+    };
   };
-  q("#si-back").onclick = () => { q("#si-step2").style.display = "none"; q("#si-step1").style.display = ""; msg(""); };
-  q("#si-verify").onclick = async () => {
-    const code = q("#si-code").value.replace(/\D/g, "");
-    if (code.length < 6) return msg("Enter the code from your email.");
-    q("#si-verify").disabled = true; msg("Signing in…");
-    try {
-      await Cloud.verify(q("#si-email").value.trim(), code);
-      el.remove(); toast("Signed in");
-      await Cloud.sync({ firstTime: true });
-      if (after) after(); else rerender();
-    } catch (e) { msg("That code didn't work: " + e.message); }
-    q("#si-verify").disabled = false;
-  };
+  paint(); document.body.appendChild(el);
 }
 async function signOutNow() {
   if (!confirm("Sign out? Your data stays on this device, and stays backed up in your account.")) return;
