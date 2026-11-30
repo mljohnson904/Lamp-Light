@@ -41,7 +41,15 @@ const Cloud = {
     const s = await this.api("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email, password }) }, false);
     this.saveSession(this.withExpiry(s)); return s;
   },
-  // ---- sign in with an emailed code (used once custom email is set up) ----
+  // ---- password reset with an emailed code ----
+  requestReset(email) { return this.api("/auth/v1/recover", { method: "POST", body: JSON.stringify({ email }) }, false); },
+  async resetWithCode(email, token, password) {
+    const s = await this.api("/auth/v1/verify", { method: "POST", body: JSON.stringify({ type: "recovery", email, token }) }, false);
+    this.saveSession(this.withExpiry(s));
+    await this.setPassword(password);
+  },
+  setPassword(password) { return this.api("/auth/v1/user", { method: "PUT", body: JSON.stringify({ password }) }); },
+  // ---- sign in with an emailed code (optional) ----
   sendCode(email) { return this.api("/auth/v1/otp", { method: "POST", body: JSON.stringify({ email, create_user: true }) }, false); },
   async verify(email, token) {
     const s = await this.api("/auth/v1/verify", { method: "POST", body: JSON.stringify({ type: "email", email, token }) }, false);
@@ -148,18 +156,46 @@ function signInSheet(after, mode = "signin") {
   el.onclick = e => { if (e.target === el) el.remove(); };
   const paint = () => {
     el.innerHTML = `<div><div class="grabber"></div>
-    <div class="eyebrow">Account</div><div class="title" style="font-size:26px;margin:6px 0 8px">${mode === "signup" ? "Create your account" : "Sign in"}</div>
-    <p class="text2 small" style="margin:0 0 14px">Back up your notes, prayers, and progress, and use them on any device. Your data is private to your account.</p>
-    <div class="seg" style="margin-bottom:6px"><button class="${mode === "signin" ? "on" : ""}" data-m="signin">Sign in</button><button class="${mode === "signup" ? "on" : ""}" data-m="signup">Create account</button></div>
+    <div class="eyebrow">Account</div><div class="title" style="font-size:26px;margin:6px 0 8px">${{ signup: "Create your account", forgot: "Reset your password" }[mode] || "Sign in"}</div>
+    <p class="text2 small" style="margin:0 0 14px">${mode === "forgot" ? "We'll email you a code. Enter it here with a new password." : "Back up your notes, prayers, and progress, and use them on any device. Your data is private to your account."}</p>
+    ${mode === "forgot" ? "" : `<div class="seg" style="margin-bottom:6px"><button class="${mode === "signin" ? "on" : ""}" data-m="signin">Sign in</button><button class="${mode === "signup" ? "on" : ""}" data-m="signup">Create account</button></div>`}
     <div class="field"><label>Email</label><input id="si-email" type="email" autocomplete="email" inputmode="email" autocapitalize="off" placeholder="you@example.com"></div>
+    ${mode === "forgot" ? `<button class="block" id="si-sendreset">Email me a reset code</button>
+      <div id="si-reset2" style="display:none">
+        <div class="field"><label>Code from your email</label><input id="si-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="font:600 22px var(--serif);letter-spacing:5px;text-align:center"></div>
+        <div class="field"><label>New password (at least 8 characters)</label><input id="si-new" type="password" autocomplete="new-password"></div>
+        <div class="field"><label>Confirm new password</label><input id="si-new2" type="password" autocomplete="new-password"></div>
+        <button class="primary block" id="si-reset">Save new password</button></div>
+      <button class="ghost block" data-m="signin" style="margin-top:8px">Back to sign in</button>
+      <p class="xs muted" id="si-msg" style="min-height:18px;margin:10px 0 0"></p></div>` : `
     <div class="field"><label>Password${mode === "signup" ? " (at least 8 characters)" : ""}</label>
       <input id="si-pass" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" placeholder="Password"></div>
     ${mode === "signup" ? `<div class="field"><label>Confirm password</label><input id="si-pass2" type="password" autocomplete="new-password" placeholder="Password again"></div>` : ""}
     <button class="primary block" id="si-go" style="margin-top:6px">${mode === "signup" ? "Create account" : "Sign in"}</button>
-    <p class="xs muted" id="si-msg" style="min-height:18px;margin:10px 0 0"></p></div>`;
+    ${mode === "signin" ? `<button class="ghost block" data-m="forgot" style="margin-top:6px">Forgot password?</button>` : ""}
+    <p class="xs muted" id="si-msg" style="min-height:18px;margin:10px 0 0"></p></div>`}`;
     const q = s => el.querySelector(s), msg = t => q("#si-msg").textContent = t;
     el.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const em = q("#si-email").value; mode = b.dataset.m; paint(); el.querySelector("#si-email").value = em; });
     setTimeout(() => q("#si-email")?.focus(), 250);
+    if (mode === "forgot") {
+      q("#si-sendreset").onclick = async () => {
+        const email = q("#si-email").value.trim();
+        if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Enter the email for your account.");
+        q("#si-sendreset").disabled = true; msg("Sending…");
+        try { await Cloud.requestReset(email); q("#si-reset2").style.display = ""; q("#si-sendreset").style.display = "none"; msg(`If ${email} has an account, a code is on its way. Check spam too.`); setTimeout(() => q("#si-code").focus(), 100); }
+        catch (e) { msg("Couldn't send the code: " + e.message); q("#si-sendreset").disabled = false; }
+      };
+      q("#si-reset").onclick = async () => {
+        const email = q("#si-email").value.trim(), code = q("#si-code").value.replace(/\D/g, ""), pw = q("#si-new").value;
+        if (code.length < 6) return msg("Enter the code from your email.");
+        if (pw.length < 8) return msg("Use at least 8 characters for your new password.");
+        if (pw !== q("#si-new2").value) return msg("The two passwords don't match.");
+        q("#si-reset").disabled = true; msg("Saving…");
+        try { await Cloud.resetWithCode(email, code, pw); el.remove(); toast("Password updated. You're signed in."); await Cloud.sync({ firstTime: true }); if (after) after(); else rerender(); }
+        catch (e) { msg("That didn't work: " + e.message); q("#si-reset").disabled = false; }
+      };
+      return;
+    }
     q("#si-go").onclick = async () => {
       const email = q("#si-email").value.trim(), pass = q("#si-pass").value;
       if (!/^\S+@\S+\.\S+$/.test(email)) return msg("Enter a valid email address.");
@@ -181,6 +217,22 @@ function signInSheet(after, mode = "signin") {
     };
   };
   paint(); document.body.appendChild(el);
+}
+function changePasswordSheet() {
+  const el = document.createElement("div"); el.className = "sheet";
+  el.onclick = e => { if (e.target === el) el.remove(); };
+  el.innerHTML = `<div><div class="grabber"></div><div class="eyebrow">Account</div><div class="title" style="font-size:26px;margin:6px 0 14px">Change password</div>
+    <div class="field"><label>New password (at least 8 characters)</label><input id="cp-1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Confirm new password</label><input id="cp-2" type="password" autocomplete="new-password"></div>
+    <button class="primary block" id="cp-go">Save</button><p class="xs muted" id="cp-msg" style="min-height:18px;margin:10px 0 0"></p></div>`;
+  document.body.appendChild(el);
+  const q = s => el.querySelector(s);
+  q("#cp-go").onclick = async () => {
+    const a = q("#cp-1").value;
+    if (a.length < 8) return q("#cp-msg").textContent = "Use at least 8 characters.";
+    if (a !== q("#cp-2").value) return q("#cp-msg").textContent = "The two passwords don't match.";
+    try { await Cloud.setPassword(a); el.remove(); toast("Password changed"); } catch (e) { q("#cp-msg").textContent = e.message; }
+  };
 }
 async function signOutNow() {
   if (!confirm("Sign out? Your data stays on this device, and stays backed up in your account.")) return;

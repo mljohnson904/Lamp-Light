@@ -821,10 +821,15 @@ function settings(_, el) {
     <div class="sec"><h2>Account &amp; backup</h2></div>
     <div class="card flat">
       ${Cloud.signedIn ? `<div class="spread"><div><b>${esc(Cloud.email)}</b><div class="xs" id="sync-status">${syncLabel()}</div></div></div>
-        <div class="row" style="margin-top:14px"><button style="flex:1" onclick="Cloud.sync()">Sync now</button><button style="flex:1" onclick="signOutNow()">Sign out</button></div>`
+        <div class="row" style="margin-top:14px"><button style="flex:1" onclick="Cloud.sync()">Sync now</button><button style="flex:1" onclick="signOutNow()">Sign out</button></div>
+        <button class="ghost" style="margin-top:6px" onclick="changePasswordSheet()">Change password</button>`
       : `<p class="small text2" style="margin:0 0 12px">Sign in to back up your notes, prayers, and progress, and use them on another device. Free.</p>
         <div class="row"><button class="primary" style="flex:1" onclick="signInSheet(null, 'signup')">Create account</button><button style="flex:1" onclick="signInSheet()">Sign in</button></div>`}
     </div>
+    <div class="sec"><h2>Help</h2></div>
+    <div class="card flat"><p class="small text2" style="margin:0 0 12px">Questions, ideas, or something not working? We'd love to hear from you.</p>
+      <a class="btn block" href="mailto:fourthwatchlabs@gmail.com?subject=${encodeURIComponent("Lamp & Light support")}">Contact support</a>
+      <p class="xs muted" style="margin:10px 0 0">Lamp &amp; Light is made by Fourth Watch Labs.</p></div>
     <div class="sec"><h2>Export</h2></div>
     <div class="card flat">
       <p class="small text2" style="margin:0 0 14px">Save a copy of everything as a file, for example to Files or iCloud Drive.</p>
