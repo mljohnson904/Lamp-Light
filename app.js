@@ -156,7 +156,18 @@ const contCard = b => { const s = S.books[b.id] || {};
   return `<div class="cont" onclick="${typeof GUIDES !== "undefined" && GUIDES[b.id] ? `go('guide/${b.id}')` : `openBook('${b.id}')`}">${coverHTML(b)}<div class="grow">
     <div class="h3 ellipsis" style="font-size:16px">${esc(b.title)}</div><div class="xs muted ellipsis">${esc(b.author)}</div>
     <div class="spread xs" style="margin:10px 0 6px"><span class="text2">${esc(s.progress || "In progress")}</span><span class="muted">${s.pct || 0}%</span></div>
-    <div class="bar"><i style="width:${s.pct || 2}%"></i></div></div></div>`; };
+    <div class="bar"><i style="width:${s.pct || 2}%"></i></div>
+    <button class="chip gold" style="margin-top:10px;border:0" onclick="event.stopPropagation();bumpBook('${b.id}')">${icon("plus", 12, 2.6)} ${GUIDES[b.id] ? "Chapter read" : s.unit === "pg" ? "Update page" : "Finished a chapter"}</button></div></div>`; };
+function bumpBook(id) {
+  if (GUIDES[id]) { const rec = guideState(id), next = GUIDES[id].ch.findIndex((_, i) => !rec.chapters[i]?.done);
+    if (next >= 0) toggleChapter(id, next); return; }
+  const s = S.books[id];
+  if (!s || !s.total || s.unit === "pg") return openBook(id);
+  s.cur = Math.min(s.total, (s.cur || 0) + 1); s.pct = Math.round(s.cur / s.total * 100);
+  s.progress = `Chapter ${s.cur} of ${s.total}`;
+  if (s.cur >= s.total) { s.status = "done"; s.finished = dkey(); }
+  save(); toast(s.status === "done" ? "Book finished. Well done!" : `Chapter ${s.cur} done`); rerender();
+}
 
 // ---------- TODAY ----------
 function today(_, el) {
@@ -419,9 +430,20 @@ function openBook(id) {
     </div>` : ""}
     <div class="seg">${[["want", "To read"], ["reading", "Reading"], ["done", "Finished"]].map(([k, l]) =>
       `<button class="${s.status === k ? "on" : ""}" data-s="${k}">${l}</button>`).join("")}</div>
-    <div class="field" style="margin-top:18px"><label>Where I am</label><input id="b-prog" value="${esc(s.progress)}" placeholder="e.g. Chapter 4 or page 112"></div>
-    <div class="field"><div class="spread"><label style="margin:0 0 0 2px">Progress</label><b class="ref" id="b-pctv">${s.pct || 0}%</b></div>
-      <input id="b-pct" type="range" min="0" max="100" step="5" value="${s.pct || 0}"></div>
+    ${GUIDES[id] ? `<div class="card flat" style="margin-top:16px;padding:14px">
+        <div class="spread small"><span class="text2">${esc(s.progress || "Not started")}</span><b class="ref">${s.pct || 0}%</b></div>
+        <div class="bar" style="margin-top:8px"><i style="width:${s.pct || 0}%"></i></div>
+        <p class="xs muted" style="margin:8px 0 0">Progress updates automatically as you mark chapters read in the guide.</p></div>`
+    : `<div class="field" style="margin-top:18px"><div class="spread"><label style="margin:0 0 0 2px">Where I am</label>
+        <div class="seg" style="padding:3px"><button data-u="ch" class="${(s.unit || "ch") === "ch" ? "on" : ""}" style="padding:5px 12px">Chapter</button><button data-u="pg" class="${s.unit === "pg" ? "on" : ""}" style="padding:5px 12px">Page</button></div></div>
+        <div class="row" style="margin-top:10px;flex-wrap:nowrap">
+          <button id="b-minus" aria-label="Back one" style="width:48px;height:48px;padding:0;font-size:22px">−</button>
+          <input id="b-cur" inputmode="numeric" value="${s.cur || ""}" placeholder="0" style="text-align:center;font:600 22px var(--serif);width:84px;flex:none">
+          <button id="b-plus" aria-label="Forward one" style="width:48px;height:48px;padding:0;font-size:22px">+</button>
+          <span class="muted">of</span>
+          <input id="b-total" inputmode="numeric" value="${s.total || ""}" placeholder="total" style="text-align:center;width:84px;flex:none"></div>
+        <div class="bar" style="margin-top:14px"><i id="b-bar" style="width:${s.pct || 0}%"></i></div>
+        <div class="spread xs" style="margin-top:6px"><span class="muted" id="b-hint">Enter the total once, from the table of contents.</span><b class="ref" id="b-pctv">${s.pct || 0}%</b></div></div>`}
     <div class="field"><label>My notes on this book</label><textarea id="b-note" placeholder="Key ideas, quotes, questions…">${esc(s.note)}</textarea></div>
     ${STUDY[id] ? `<div class="field"><label>Reflection questions</label>${STUDY[id].q.map((q, i) => `
       <div class="card flat" style="padding:14px;margin-bottom:10px">
@@ -434,16 +456,38 @@ function openBook(id) {
     <div class="row" style="margin-top:16px"><button style="flex:1" onclick="this.closest('.sheet').remove()">Close</button>
       <button class="primary" style="flex:2" id="b-save">Save</button></div></div>`;
   document.body.appendChild(el);
-  let status = s.status;
+  let status = s.status, unit = s.unit || "ch", pct = s.pct || 0;
+  const q = sel => el.querySelector(sel), num = sel => Math.max(0, parseInt(q(sel)?.value, 10) || 0);
+  const calc = () => {
+    if (GUIDES[id]) return;
+    let cur = num("#b-cur"), total = num("#b-total");
+    if (total && cur > total) { cur = total; q("#b-cur").value = cur; }
+    if (total) pct = Math.round(cur / total * 100);
+    else if (status === "done") pct = 100;
+    q("#b-bar").style.width = pct + "%"; q("#b-pctv").textContent = pct + "%";
+    q("#b-hint").textContent = total ? `${unit === "pg" ? "Page" : "Chapter"} ${cur} of ${total}` : "Enter the total once, from the table of contents.";
+    if (total && cur >= total && status !== "done") setStatus("done");
+    else if (cur > 0 && status === "want") setStatus("reading");
+  };
+  const setStatus = v => { status = v; el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x.dataset.s === v)); };
   el.querySelectorAll("[data-s]").forEach(btn => btn.onclick = () => {
-    status = btn.dataset.s; el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === btn));
-    if (status === "done") { el.querySelector("#b-pct").value = 100; el.querySelector("#b-pctv").textContent = "100%"; }
+    setStatus(btn.dataset.s);
+    if (status === "done" && !GUIDES[id] && num("#b-total")) q("#b-cur").value = num("#b-total");
+    calc();
   });
-  el.querySelector("#b-pct").oninput = e => el.querySelector("#b-pctv").textContent = e.target.value + "%";
-  el.querySelector("#b-save").onclick = () => {
-    const pct = +el.querySelector("#b-pct").value;
+  if (!GUIDES[id]) {
+    el.querySelectorAll("[data-u]").forEach(btn => btn.onclick = () => {
+      unit = btn.dataset.u; el.querySelectorAll("[data-u]").forEach(x => x.classList.toggle("on", x === btn)); calc(); });
+    q("#b-plus").onclick = () => { q("#b-cur").value = num("#b-cur") + 1; calc(); };
+    q("#b-minus").onclick = () => { q("#b-cur").value = Math.max(0, num("#b-cur") - 1); if (status === "done") setStatus("reading"); calc(); };
+    q("#b-cur").oninput = calc; q("#b-total").oninput = calc;
+    calc();
+  }
+  q("#b-save").onclick = () => {
     if (pct > 0 && status === "want") status = "reading";
-    const rec = Object.assign({}, s, { status, pct, progress: el.querySelector("#b-prog").value.trim(), note: el.querySelector("#b-note").value.trim(),
+    const extra = GUIDES[id] ? {} : (() => { const cur = num("#b-cur"), total = num("#b-total");
+      return { unit, cur, total, progress: total ? `${unit === "pg" ? "Page" : "Chapter"} ${cur} of ${total}` : (cur ? `${unit === "pg" ? "Page" : "Chapter"} ${cur}` : s.progress || "") }; })();
+    const rec = Object.assign({}, s, extra, { status, pct: status === "done" ? 100 : pct, note: q("#b-note").value.trim(),
       answers: [...el.querySelectorAll("[data-q]")].map(t => t.value.trim()) });
     if (status !== "want" && !rec.started) rec.started = dkey();
     rec.finished = status === "done" ? (rec.finished || dkey()) : null;
@@ -467,6 +511,7 @@ function guide(id, el) {
     <button class="ghost" onclick="go('books')">${icon("back", 18, 2.2)} Library</button>
     <div class="eyebrow" style="margin-top:6px">Chapter guide</div><h1 class="title">${esc(b.title)}</h1>
     <p class="subtitle">${esc(b.author)}</p>
+    ${g.note ? `<p class="xs muted" style="margin:-12px 0 16px">${esc(g.note)}</p>` : ""}
     <div class="card ringwrap">${ring(done / n * 100, 96, "complete")}
       <div class="grow"><div class="h3">${done} of ${n} chapters</div>
         <div class="small muted" style="margin:4px 0 0">${next < 0 ? "Finished. Well done!" : `Next: <span class="text2">${esc(g.ch[next].t)}</span>`}</div>
@@ -477,16 +522,18 @@ function guide(id, el) {
         const cs = rec.chapters[i] || {};
         return `<details class="card flat chap" id="ch${i}" style="padding:0" ${i === next && done ? "" : ""}>
           <summary style="list-style:none;cursor:pointer;padding:16px;display:flex;gap:14px;align-items:center">
-            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (pi === 0 || pi === 4 ? "•" : i)}</span>
+            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (id === "case-for-christ" ? (pi === 0 || pi === 4 ? "•" : i) : i + 1)}</span>
             <div class="grow"><div style="font-weight:650">${esc(c.t)}</div><div class="xs muted">${esc(c.who)}</div></div>
             <span class="muted" style="transform:rotate(180deg)">${icon("back", 16, 2)}</span></summary>
           <div style="padding:0 16px 16px">
             <div class="eyebrow" style="font-size:10px">The question</div>
             <p style="margin:4px 0 14px;font:italic 400 18px/1.5 var(--serif);color:#f4efe4">${esc(c.q)}</p>
-            <div class="eyebrow" style="font-size:10px">Key evidence</div>
+            <div class="eyebrow" style="font-size:10px">${id === "case-for-christ" ? "Key evidence" : "Key idea"}</div>
             <p class="text2" style="margin:4px 0 14px">${esc(c.k)}</p>
             <div class="eyebrow" style="font-size:10px;margin-bottom:8px">Scripture</div>
             <div class="row" style="margin-bottom:16px">${c.v.map(([r, y]) => `<a class="chip gold" href="${youversion(y)}" target="_blank" rel="noopener">${esc(r)} ${icon("arrow", 12, 2)}</a>`).join("")}</div>
+            ${c.x ? `<div style="margin:0 0 16px;padding:12px 14px;border-radius:14px;background:var(--gold-glow);box-shadow:inset 0 0 0 1px rgba(224,184,98,.25)">
+              <div class="eyebrow" style="font-size:10px">Practice</div><p style="margin:4px 0 0">${esc(c.x)}</p></div>` : ""}
             <div class="eyebrow" style="font-size:10px">Reflect</div>
             <p style="margin:4px 0 8px;font-weight:600">${esc(c.r)}</p>
             <textarea placeholder="My answer…" oninput="chapterAnswer('${id}',${i},this.value)">${esc(cs.a)}</textarea>
