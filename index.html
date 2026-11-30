@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lamp & Light">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Lamp & Light</title>
+<style>
+:root{
+  --bg:#0f1115; --card:#181b22; --card2:#20242d; --line:#2a2f3a;
+  --text:#e6e3dc; --muted:#9a9eaa; --gold:#d9b25f; --gold-dim:#8a7440;
+  --green:#7fb88a; --red:#d27b7b;
+  --safe-top:env(safe-area-inset-top); --safe-bot:env(safe-area-inset-bottom);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font:17px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(15,17,21,.94);backdrop-filter:blur(10px);
+  padding:calc(var(--safe-top) + 10px) 18px 10px;border-bottom:1px solid var(--line);
+  display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:20px;margin:0;font-weight:650;letter-spacing:.2px}
+header h1 span{color:var(--gold)}
+header button{background:none;border:0;color:var(--muted);font-size:22px;padding:4px 8px}
+main{padding:16px 16px calc(var(--safe-bot) + 90px);max-width:640px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:rgba(15,17,21,.97);
+  border-top:1px solid var(--line);padding-bottom:var(--safe-bot)}
+nav a{flex:1;text-align:center;padding:9px 0 8px;color:var(--muted);text-decoration:none;font-size:12px}
+nav a .i{display:block;font-size:21px;line-height:1.2}
+nav a.on{color:var(--gold)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.label{font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--gold);margin-bottom:6px;font-weight:600}
+.muted{color:var(--muted)} .small{font-size:14px}
+.verse{font-family:Georgia,"Iowan Old Style",serif;font-size:20px;line-height:1.55;margin:6px 0 10px}
+.ref{font-weight:600}
+h2{font-size:22px;margin:4px 0 14px} h3{font-size:17px;margin:0 0 4px}
+a{color:var(--gold)}
+button,.btn{font:inherit;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--text);
+  padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.gold,button.gold{background:var(--gold);color:#1a1508;border-color:var(--gold);font-weight:600}
+button.link{background:none;border:0;padding:4px 0;color:var(--gold)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:center;gap:8px}
+textarea,input,select{width:100%;font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);
+  border-radius:12px;padding:10px 12px;outline:none}
+textarea{min-height:80px;resize:vertical}
+textarea:focus,input:focus,select:focus{border-color:var(--gold-dim)}
+.field{margin:10px 0} .field label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+.pill{display:inline-block;font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.reading{color:var(--gold);border-color:var(--gold-dim)} .pill.done{color:var(--green);border-color:#3e5c44}
+.list .item{padding:12px 0;border-top:1px solid var(--line)} .list .item:first-child{border-top:0}
+.book{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line);cursor:pointer}
+.book:first-child{border-top:0}
+.book .t{font-weight:550} .book .a{font-size:14px;color:var(--muted)}
+details.shelf{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 16px;margin-bottom:10px}
+details.shelf summary{list-style:none;padding:12px 0;font-weight:600;display:flex;justify-content:space-between;cursor:pointer}
+details.shelf summary::-webkit-details-marker{display:none}
+.bar{height:6px;background:var(--card2);border-radius:6px;overflow:hidden;margin-top:6px}
+.bar>div{height:100%;background:var(--gold)}
+.check{display:flex;gap:12px;align-items:flex-start}
+.check input{width:22px;height:22px;margin-top:2px;accent-color:var(--gold);flex:none}
+.answered .txt{text-decoration:line-through;color:var(--muted)}
+.tabs{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.tabs button{padding:7px 12px;font-size:14px;white-space:nowrap}
+.tabs button.on{border-color:var(--gold);color:var(--gold)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10;display:flex;align-items:flex-end}
+.sheet>div{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:20px 20px 0 0;
+  padding:18px 18px calc(var(--safe-bot) + 18px);max-height:88vh;overflow:auto;border-top:1px solid var(--line)}
+.toast{position:fixed;left:50%;bottom:calc(var(--safe-bot) + 80px);transform:translateX(-50%);background:var(--gold);
+  color:#1a1508;padding:8px 16px;border-radius:999px;font-weight:600;z-index:20;font-size:15px}
+hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+</style>
+</head>
+<body>
+<header><h1>Lamp <span>&</span> Light</h1><button onclick="go('settings')" aria-label="Settings">⚙︎</button></header>
+<main id="app"></main>
+<nav id="nav">
+  <a href="#today" data-v="today"><span class="i">☀︎</span>Today</a>
+  <a href="#notes" data-v="notes"><span class="i">✎</span>Notes</a>
+  <a href="#prayer" data-v="prayer"><span class="i">✝︎</span>Prayer</a>
+  <a href="#books" data-v="books"><span class="i">☰</span>Books</a>
+</nav>
+<script src="config.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
