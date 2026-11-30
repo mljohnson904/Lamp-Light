@@ -42,7 +42,7 @@ const SHELF_STYLE = [
   { c: ["#2d3d4f", "#141c26"], i: "home" },    // Manhood & Womanhood
   { c: ["#3d3a2a", "#1c1a12"], i: "brief" },   // Business & Leadership
   { c: ["#5c2f40", "#2a1520"], i: "rings" },   // Marriage & Relationships
-  { c: ["#6b5220", "#2e2208"], i: "star" },    // Charlie Kirk's Recommendations
+  { c: ["#6b5220", "#2e2208"], i: "star" },    // Faith, Culture & Freedom
 ];
 
 function defaults() {
@@ -419,7 +419,7 @@ function books(arg, el) {
   const done = BOOKS.filter(b => st(b.id) === "done").length, reading = BOOKS.filter(b => st(b.id) === "reading");
   el.innerHTML = `
     <div class="eyebrow">${BOOKS.length} books · ${SHELVES.length} shelves</div><h1 class="title">Library</h1>
-    <p class="subtitle">Pastor Martin Sedra's recommendations and Charlie Kirk's reading list.</p>
+    <p class="subtitle">Hand-picked books on faith, theology, family, leadership, and culture.</p>
     <div class="card ringwrap">${ring(done / BOOKS.length * 100, 96, "finished")}
       <div class="grow"><div class="h3">${done} of ${BOOKS.length} read</div>
         <div class="small muted" style="margin:2px 0 12px">${reading.length} in progress · ${BOOKS.length - done - reading.length} to go</div>

@@ -1,10 +1,10 @@
-// Book list from Michael's Faith Reading List (Pastor Martin Sedra + Charlie Kirk).
+// Curated book list, grouped by topic.
 const SHELVES = [
   "History, the West & Islam","Apologetics","Biographies","Theology","Spiritual Growth",
   "Manhood & Womanhood","Business, Management & Leadership","Marriage, Relationships & Dating",
-  "Charlie Kirk's Recommendations"
+  "Faith, Culture & Freedom"
 ];
-const B = (id, title, author, shelves, kirkTopic) => ({ id, title, author, shelves, kirkTopic });
+const B = (id, title, author, shelves, topic) => ({ id, title, author, shelves, topic });
 const BOOKS = [
   B("sword-and-scimitar","Sword and Scimitar","Raymond Ibrahim",[0]),
   B("defenders-of-the-west","Defenders of the West","Raymond Ibrahim",[0]),
