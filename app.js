@@ -60,8 +60,34 @@ function defaults() {
   };
 }
 // Chapter guides drive a book's progress; theme guides sit alongside the normal chapter/page tracker.
-const chapGuide = id => !!(GUIDES[id] && GUIDES[id].kind !== "themes");
-const isThemes = id => !!(GUIDES[id] && GUIDES[id].kind === "themes");
+// Every book gets a guide: a written one if we have it, otherwise a universal guide for books people add.
+function universalGuide(b) {
+  const T = b.title, A = b.author && b.author !== "Unknown author" ? b.author : "the author";
+  const V = v => v.split(";").map(x => x.split("|"));
+  return { kind: "themes", universal: true,
+    note: "A general study guide that works for any book. Use it alongside your reading, and track chapters or pages on the book's page.",
+    parts: ["Before you read", "Key themes", "After you finish"],
+    ch: [
+      { p: 0, t: "Getting oriented", who: "Before you read", q: "What should I watch for as I read?",
+        k: `Before you start ${T}, skim the table of contents, the introduction, and a little about ${A}. Ask what question the book is trying to answer, and pray for an open, discerning heart.`,
+        v: V("Proverbs 18:15|PRO.18.15;Psalm 119:18|PSA.119.18"), r: "What do you hope God teaches you through this book?" },
+      { p: 1, t: "The main message", who: "Key theme", q: `What is ${A} trying to say?`,
+        k: "As you read, notice repeated ideas, key words, and the stories the author uses to make a point. Try to sum up each chapter in a sentence.",
+        v: V("Proverbs 4:7|PRO.4.7"), r: "Write the book's main idea in one sentence." },
+      { p: 1, t: "Test it by Scripture", who: "Key theme", q: "Does this line up with God's Word?",
+        k: "Look up the passages the author cites and read them in context. Hold on to what agrees with Scripture, and where something doesn't, let the Bible have the final word.",
+        v: V("Acts 17:11|ACT.17.11;1 Thessalonians 5:21|1TH.5.21"), r: "Which passage did this book help you understand better? Was there anything you questioned?" },
+      { p: 1, t: "What it asks of you", who: "Key theme", q: "How should this change me?",
+        k: "Good books move us to love God and others more. Look for one belief to strengthen, one habit to start or stop, and one person to share it with.",
+        v: V("James 1:22-25|JAS.1.22-25"), r: "What is God asking you to believe or do differently?" },
+      { p: 2, t: "Putting it into practice", who: "After you finish", q: "What will I do with what I've learned?",
+        k: `When you finish ${T}, write a short summary, the line you want to remember, and one action step. Then share what you learned with someone in your family or small group.`,
+        v: V("Colossians 3:16|COL.3.16"), r: "Who will you share this book with, and what will you tell them?" },
+    ] };
+}
+const guideFor = id => GUIDES[id] || (bookById[id]?.custom ? universalGuide(bookById[id]) : null);
+const chapGuide = id => !!(guideFor(id) && guideFor(id).kind !== "themes");
+const isThemes = id => !!(guideFor(id) && guideFor(id).kind === "themes");
 let S = load();
 refreshBooks();
 function load() {
@@ -222,7 +248,7 @@ const contCard = b => { const s = S.books[b.id] || {};
     <div class="bar"><i style="width:${s.pct || 2}%"></i></div>
     <button class="chip gold" style="margin-top:10px;border:0" onclick="event.stopPropagation();bumpBook('${b.id}')">${icon("plus", 12, 2.6)} ${chapGuide(b.id) ? "Chapter read" : s.unit === "pg" ? "Update page" : "Finished a chapter"}</button></div></div>`; };
 function bumpBook(id) {
-  if (chapGuide(id)) { const rec = guideState(id), next = GUIDES[id].ch.findIndex((_, i) => !rec.chapters[i]?.done);
+  if (chapGuide(id)) { const rec = guideState(id), next = guideFor(id).ch.findIndex((_, i) => !rec.chapters[i]?.done);
     if (next >= 0) toggleChapter(id, next); return; }
   const s = S.books[id];
   if (!s || !s.total || s.unit === "pg") return openBook(id);
@@ -533,7 +559,7 @@ function openBook(id) {
   el.onclick = e => { if (e.target === el) el.remove(); };
   el.innerHTML = `<div>
     <div class="grabber"></div>
-    ${GUIDES[id] ? `<button class="primary block" style="margin-bottom:16px" onclick="go('guide/${id}')">${icon("book", 18, 2)} ${isThemes(id) ? `Open study guide · ${GUIDES[id].ch.length} sections` : `Open chapter guide · ${GUIDES[id].ch.length} chapters`}</button>` : ""}
+    ${guideFor(id) ? `<button class="primary block" style="margin-bottom:16px" onclick="go('guide/${id}')">${icon("book", 18, 2)} ${isThemes(id) ? `Open study guide · ${guideFor(id).ch.length} sections` : `Open chapter guide · ${guideFor(id).ch.length} chapters`}</button>` : ""}
     <div style="display:flex;gap:18px;align-items:flex-end;margin-bottom:18px">${coverHTML(b, "lg")}
       <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(shelfNames()[i])).join(" · ")}</div>
         <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
@@ -620,7 +646,7 @@ function guideState(id) {
   return rec;
 }
 function guide(id, el) {
-  const g = GUIDES[id], b = bookById[id];
+  const g = guideFor(id), b = bookById[id];
   if (!g || !b) return go("books");
   const rec = guideState(id), n = g.ch.length;
   const done = g.ch.filter((_, i) => rec.chapters[i]?.done).length;
@@ -668,7 +694,7 @@ function chapterAnswer(id, i, v) {
   clearTimeout(ansTimer); ansTimer = setTimeout(save, 400);
 }
 function toggleChapter(id, i) {
-  const g = GUIDES[id], rec = guideState(id);
+  const g = guideFor(id), rec = guideState(id);
   const c = rec.chapters[i] = rec.chapters[i] || {};
   c.done = !c.done;
   if (g.kind === "themes") { save(); if (c.done) toast("Section complete"); rerender(); const d0 = $("#ch" + i); if (d0 && !c.done) d0.open = true; return; }
