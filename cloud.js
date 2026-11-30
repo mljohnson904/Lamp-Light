@@ -93,9 +93,10 @@ const Cloud = {
     const todo = (S.custom || []).filter(c => !c.requested && !addedGuide(Object.assign({ custom: true }, c)));
     for (const c of todo) {
       try {
-        await this.api("/rest/v1/book_requests?on_conflict=title_key,user_id", { method: "POST",
-          headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
-          body: JSON.stringify({ title_key: titleKey(c.title), title: c.title, author: c.author || "" }) });
+        try {
+          await this.api("/rest/v1/book_requests", { method: "POST", headers: { Prefer: "return=minimal" },
+            body: JSON.stringify({ title_key: titleKey(c.title), title: c.title, author: c.author || "" }) });
+        } catch (e) { if (!/duplicate|23505|409/i.test(e.message)) throw e; }   // already requested counts as sent
         c.requested = true; this.requestError = null;
       } catch (e) { console.warn("Guide request failed:", e.message); this.requestError = e.message; return; }
     }

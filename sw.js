@@ -1,5 +1,5 @@
 // Caches the app so it opens without internet.
-const C = "ll-v28";
+const C = "ll-v29";
 const FILES = ["./","index.html","app.js","cloud.js","data.js","studies.js","guides.js","guides-chapters.js","guides-themes.js","guides-added.js","manifest.json","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(C).then(c => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k))))); self.clients.claim(); });
