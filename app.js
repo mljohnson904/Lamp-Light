@@ -522,13 +522,13 @@ function guide(id, el) {
         const cs = rec.chapters[i] || {};
         return `<details class="card flat chap" id="ch${i}" style="padding:0" ${i === next && done ? "" : ""}>
           <summary style="list-style:none;cursor:pointer;padding:16px;display:flex;gap:14px;align-items:center">
-            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (id === "case-for-christ" ? (pi === 0 || pi === 4 ? "•" : i) : i + 1)}</span>
+            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (g.parts[pi] === "Introduction" || g.parts[pi] === "Conclusion" ? "•" : g.ch.slice(0, i).filter(x => !["Introduction", "Conclusion"].includes(g.parts[x.p])).length + 1)}</span>
             <div class="grow"><div style="font-weight:650">${esc(c.t)}</div><div class="xs muted">${esc(c.who)}</div></div>
             <span class="muted" style="transform:rotate(180deg)">${icon("back", 16, 2)}</span></summary>
           <div style="padding:0 16px 16px">
             <div class="eyebrow" style="font-size:10px">The question</div>
             <p style="margin:4px 0 14px;font:italic 400 18px/1.5 var(--serif);color:#f4efe4">${esc(c.q)}</p>
-            <div class="eyebrow" style="font-size:10px">${id === "case-for-christ" ? "Key evidence" : "Key idea"}</div>
+            <div class="eyebrow" style="font-size:10px">${id === "tactics" ? "Key idea" : "Key evidence"}</div>
             <p class="text2" style="margin:4px 0 14px">${esc(c.k)}</p>
             <div class="eyebrow" style="font-size:10px;margin-bottom:8px">Scripture</div>
             <div class="row" style="margin-bottom:16px">${c.v.map(([r, y]) => `<a class="chip gold" href="${youversion(y)}" target="_blank" rel="noopener">${esc(r)} ${icon("arrow", 12, 2)}</a>`).join("")}</div>
