@@ -96,10 +96,10 @@ const Cloud = {
         await this.api("/rest/v1/book_requests?on_conflict=title_key,user_id", { method: "POST",
           headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
           body: JSON.stringify({ title_key: titleKey(c.title), title: c.title, author: c.author || "" }) });
-        c.requested = true;
+        c.requested = true; this.requestError = null;
       } catch (e) { console.warn("Guide request failed:", e.message); this.requestError = e.message; return; }
     }
-    if (todo.length) save();
+    if (todo.length) { save(); this.paint(); }
   },
   markSynced(t) { this.lastSync = t; localStorage.setItem(AUTH_KEY + "-synced", t); },
   queue() { if (!this.signedIn) return; this.dirty = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 2500); },
@@ -170,7 +170,11 @@ function syncLabel() {
   const when = Cloud.lastSync ? new Date(Cloud.lastSync).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "not yet";
   if (Cloud.status === "syncing") return `<span class="text2">Syncing…</span>`;
   if (Cloud.status === "error") return `<span style="color:var(--rose)">Couldn't sync (${esc(Cloud.error || "offline")}). Will retry.</span>`;
-  return `<span class="text2">Backed up · last sync ${esc(when)}</span>`;
+  const pending = (S.custom || []).filter(c => !c.requested && !addedGuide(Object.assign({ custom: true }, c))).length;
+  const req = Cloud.requestError ? `<br><span style="color:var(--rose)">Guide request not sent: ${esc(Cloud.requestError)}</span>`
+    : pending ? `<br><span class="muted">${pending} guide request${pending > 1 ? "s" : ""} waiting to send</span>`
+    : (S.custom || []).length ? `<br><span class="muted">Guide requests sent ✓</span>` : "";
+  return `<span class="text2">Backed up · last sync ${esc(when)}</span>${req}`;
 }
 
 // Sign-in sheet: create an account or sign in with email and password.
