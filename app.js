@@ -85,7 +85,11 @@ function load() {
   }
   return d;
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
+function save() {
+  S.meta = Object.assign({}, S.meta, { updatedAt: new Date().toISOString() });
+  localStorage.setItem(KEY, JSON.stringify(S));
+  if (typeof Cloud !== "undefined") Cloud.queue();
+}
 function toast(msg) {
   document.querySelectorAll(".toast").forEach(t => t.remove());
   const t = document.createElement("div"); t.className = "toast"; t.innerHTML = `<i>${icon("check", 16, 2.4)}</i>${esc(msg)}`;
@@ -759,6 +763,7 @@ function welcome(_, el) {
           `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:8px 0"><span style="color:var(--gold);flex:none">${icon(i, 22, 1.9)}</span><div><b>${t}</b><div class="small muted">${d}</div></div></div>`).join("")}
       </div>
       <button class="primary block" style="margin-top:10px" onclick="wGo(1)">Get started</button>
+      <button class="ghost block" style="margin-top:6px" onclick="signInSheet(() => { if (S.settings.onboarded) { location.hash = 'today'; render(); } else wGo(1); })">I already have an account · Sign in</button>
       <p class="xs muted" style="margin-top:14px">Everything you write stays on this device.</p>
     </div>`;
   if (wStep === 1) body = `${dots}
@@ -813,9 +818,16 @@ function settings(_, el) {
     <div class="sec"><h2>Daily rhythm</h2></div>
     <div class="card flat">${timeFields()}
       <button class="block" style="margin-top:6px" onclick="calendarFile()">${icon("clock", 16, 2)} Add reminders to my calendar</button></div>
-    <div class="sec"><h2>Backup</h2></div>
+    <div class="sec"><h2>Account &amp; backup</h2></div>
     <div class="card flat">
-      <p class="small text2" style="margin:0 0 14px">Your notes, prayers, and progress live only on this device. Export a backup now and then and save it to Files or iCloud Drive.</p>
+      ${Cloud.signedIn ? `<div class="spread"><div><b>${esc(Cloud.email)}</b><div class="xs" id="sync-status">${syncLabel()}</div></div></div>
+        <div class="row" style="margin-top:14px"><button style="flex:1" onclick="Cloud.sync()">Sync now</button><button style="flex:1" onclick="signOutNow()">Sign out</button></div>`
+      : `<p class="small text2" style="margin:0 0 12px">Sign in to back up your notes, prayers, and progress, and use them on another device. Free.</p>
+        <button class="primary block" onclick="signInSheet()">Sign in with email</button>`}
+    </div>
+    <div class="sec"><h2>Export</h2></div>
+    <div class="card flat">
+      <p class="small text2" style="margin:0 0 14px">Save a copy of everything as a file, for example to Files or iCloud Drive.</p>
       <div class="row"><button style="flex:1" onclick="exportData()">${icon("download", 16, 2)} Export</button>
         <label class="btn" style="flex:1">Restore<input type="file" accept="application/json" style="display:none" onchange="importData(this.files[0])"></label></div>
     </div>`;
@@ -842,3 +854,4 @@ function importData(file) {
 // ---------- start ----------
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
 render();
+if (Cloud.signedIn) Cloud.sync();
