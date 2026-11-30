@@ -197,6 +197,8 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 @keyframes pop{from{opacity:0;transform:translate(-50%,10px) scale(.96)}}
 .empty{text-align:center;padding:28px 16px;color:var(--muted)}
 .empty svg{margin:0 auto 10px;color:var(--gold-deep)}
+details.chap>summary::-webkit-details-marker{display:none}
+details.chap[open]>summary span:last-child{transform:rotate(270deg)!important}
 hr{border:0;border-top:1px solid var(--hair);margin:18px 0}
 </style>
 </head>
@@ -210,6 +212,7 @@ hr{border:0;border-top:1px solid var(--hair);margin:18px 0}
 <script src="config.js"></script>
 <script src="data.js"></script>
 <script src="studies.js"></script>
+<script src="guides.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

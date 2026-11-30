@@ -116,12 +116,13 @@ async function fillVerse(el, ref) {
 
 // ---------- routing ----------
 const TABS = [["today", "Today", "sun"], ["notes", "Notes", "pen"], ["prayer", "Prayer", "pray"], ["books", "Library", "book"]];
-const views = { today, notes, prayer, books, settings };
+const views = { today, notes, prayer, books, settings, guide };
 function go(v) { location.hash = v; }
 function render() {
   const [v, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
   const view = views[v] ? v : "today";
-  $("#nav").innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${k === view ? "on" : ""}">${icon(i, 22, k === view ? 2.1 : 1.8)}${l}</a>`).join("");
+  const tab = view === "guide" ? "books" : view;
+  $("#nav").innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${k === tab ? "on" : ""}">${icon(i, 22, k === tab ? 2.1 : 1.8)}${l}</a>`).join("");
   const m = $("#app"); m.innerHTML = `<div class="view"></div>`;
   views[view](arg, m.firstChild);
   window.scrollTo(0, 0);
@@ -152,7 +153,7 @@ function coverHTML(b, cls = "") {
 const bookTile = b => `<div class="bk" onclick="openBook('${b.id}')">${coverHTML(b)}
   <div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>`;
 const contCard = b => { const s = S.books[b.id] || {};
-  return `<div class="cont" onclick="openBook('${b.id}')">${coverHTML(b)}<div class="grow">
+  return `<div class="cont" onclick="${typeof GUIDES !== "undefined" && GUIDES[b.id] ? `go('guide/${b.id}')` : `openBook('${b.id}')`}">${coverHTML(b)}<div class="grow">
     <div class="h3 ellipsis" style="font-size:16px">${esc(b.title)}</div><div class="xs muted ellipsis">${esc(b.author)}</div>
     <div class="spread xs" style="margin:10px 0 6px"><span class="text2">${esc(s.progress || "In progress")}</span><span class="muted">${s.pct || 0}%</span></div>
     <div class="bar"><i style="width:${s.pct || 2}%"></i></div></div></div>`; };
@@ -406,6 +407,7 @@ function openBook(id) {
   el.onclick = e => { if (e.target === el) el.remove(); };
   el.innerHTML = `<div>
     <div class="grabber"></div>
+    ${GUIDES[id] ? `<button class="primary block" style="margin-bottom:16px" onclick="go('guide/${id}')">${icon("book", 18, 2)} Open chapter guide · ${GUIDES[id].ch.length} chapters</button>` : ""}
     <div style="display:flex;gap:18px;align-items:flex-end;margin-bottom:18px">${coverHTML(b, "lg")}
       <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(SHELVES[i])).join(" · ")}</div>
         <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
@@ -447,6 +449,73 @@ function openBook(id) {
     rec.finished = status === "done" ? (rec.finished || dkey()) : null;
     S.books[id] = rec; save(); el.remove(); toast(status === "done" ? "Finished. Well done!" : "Saved"); rerender();
   };
+}
+
+// ---------- CHAPTER GUIDE ----------
+function guideState(id) {
+  const rec = S.books[id] = S.books[id] || { status: "want", progress: "", pct: 0, note: "" };
+  rec.chapters = rec.chapters || {};
+  return rec;
+}
+function guide(id, el) {
+  const g = GUIDES[id], b = bookById[id];
+  if (!g || !b) return go("books");
+  const rec = guideState(id), n = g.ch.length;
+  const done = g.ch.filter((_, i) => rec.chapters[i]?.done).length;
+  const next = g.ch.findIndex((_, i) => !rec.chapters[i]?.done);
+  el.innerHTML = `
+    <button class="ghost" onclick="go('books')">${icon("back", 18, 2.2)} Library</button>
+    <div class="eyebrow" style="margin-top:6px">Chapter guide</div><h1 class="title">${esc(b.title)}</h1>
+    <p class="subtitle">${esc(b.author)}</p>
+    <div class="card ringwrap">${ring(done / n * 100, 96, "complete")}
+      <div class="grow"><div class="h3">${done} of ${n} chapters</div>
+        <div class="small muted" style="margin:4px 0 0">${next < 0 ? "Finished. Well done!" : `Next: <span class="text2">${esc(g.ch[next].t)}</span>`}</div>
+        ${next >= 0 ? `<button class="primary" style="margin-top:12px" onclick="openChapter(${next})">${done ? "Continue" : "Start"} reading</button>` : ""}</div></div>
+    ${g.parts.map((part, pi) => {
+      const list = g.ch.map((c, i) => [c, i]).filter(([c]) => c.p === pi);
+      return `<div class="sec"><h2 style="font-size:18px">${esc(part)}</h2></div>` + list.map(([c, i]) => {
+        const cs = rec.chapters[i] || {};
+        return `<details class="card flat chap" id="ch${i}" style="padding:0" ${i === next && done ? "" : ""}>
+          <summary style="list-style:none;cursor:pointer;padding:16px;display:flex;gap:14px;align-items:center">
+            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (pi === 0 || pi === 4 ? "•" : i)}</span>
+            <div class="grow"><div style="font-weight:650">${esc(c.t)}</div><div class="xs muted">${esc(c.who)}</div></div>
+            <span class="muted" style="transform:rotate(180deg)">${icon("back", 16, 2)}</span></summary>
+          <div style="padding:0 16px 16px">
+            <div class="eyebrow" style="font-size:10px">The question</div>
+            <p style="margin:4px 0 14px;font:italic 400 18px/1.5 var(--serif);color:#f4efe4">${esc(c.q)}</p>
+            <div class="eyebrow" style="font-size:10px">Key evidence</div>
+            <p class="text2" style="margin:4px 0 14px">${esc(c.k)}</p>
+            <div class="eyebrow" style="font-size:10px;margin-bottom:8px">Scripture</div>
+            <div class="row" style="margin-bottom:16px">${c.v.map(([r, y]) => `<a class="chip gold" href="${youversion(y)}" target="_blank" rel="noopener">${esc(r)} ${icon("arrow", 12, 2)}</a>`).join("")}</div>
+            <div class="eyebrow" style="font-size:10px">Reflect</div>
+            <p style="margin:4px 0 8px;font-weight:600">${esc(c.r)}</p>
+            <textarea placeholder="My answer…" oninput="chapterAnswer('${id}',${i},this.value)">${esc(cs.a)}</textarea>
+            <div class="check" style="margin-top:14px" onclick="toggleChapter('${id}',${i})">
+              <span class="box ${cs.done ? "on" : ""}">${icon("check", 16, 3)}</span><span>${cs.done ? "Read" : "Mark chapter as read"}</span></div>
+          </div></details>`;
+      }).join("");
+    }).join("")}`;
+}
+function openChapter(i) { const d = $("#ch" + i); if (!d) return; d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); }
+let ansTimer;
+function chapterAnswer(id, i, v) {
+  const rec = guideState(id); rec.chapters[i] = Object.assign(rec.chapters[i] || {}, { a: v });
+  clearTimeout(ansTimer); ansTimer = setTimeout(save, 400);
+}
+function toggleChapter(id, i) {
+  const g = GUIDES[id], rec = guideState(id);
+  const c = rec.chapters[i] = rec.chapters[i] || {};
+  c.done = !c.done;
+  const done = g.ch.filter((_, k) => rec.chapters[k]?.done).length, next = g.ch.findIndex((_, k) => !rec.chapters[k]?.done);
+  rec.pct = Math.round(done / g.ch.length * 100);
+  rec.status = done === g.ch.length ? "done" : done ? "reading" : rec.status === "done" ? "reading" : rec.status;
+  if (rec.status !== "want" && !rec.started) rec.started = dkey();
+  rec.finished = rec.status === "done" ? (rec.finished || dkey()) : null;
+  rec.progress = next < 0 ? "Finished" : "Next: " + g.ch[next].t;
+  save();
+  if (c.done) toast(rec.status === "done" ? "Book finished. Well done!" : "Chapter complete");
+  rerender();
+  const d = $("#ch" + i); if (d && !c.done) d.open = true;
 }
 
 // ---------- SETTINGS ----------
