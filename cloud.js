@@ -86,6 +86,20 @@ const Cloud = {
     } catch (e) { this.dirty = true; this.status = "error"; this.error = e.message; }
     this.paint();
   },
+  // Tell the server which added books still need a written guide (once per book).
+  async requestGuides() {
+    if (!this.signedIn || !navigator.onLine) return;
+    const todo = (S.custom || []).filter(c => !c.requested && !addedGuide(Object.assign({ custom: true }, c)));
+    for (const c of todo) {
+      try {
+        await this.api("/rest/v1/book_requests?on_conflict=title_key,user_id", { method: "POST",
+          headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
+          body: JSON.stringify({ title_key: titleKey(c.title), title: c.title, author: c.author || "" }) });
+        c.requested = true;
+      } catch { return; }
+    }
+    if (todo.length) save();
+  },
   markSynced(t) { this.lastSync = t; localStorage.setItem(AUTH_KEY + "-synced", t); },
   queue() { if (!this.signedIn) return; this.dirty = true; clearTimeout(this.timer); this.timer = setTimeout(() => this.push(), 2500); },
 
@@ -106,7 +120,7 @@ const Cloud = {
       else this.markSynced(remote.updated_at);
       this.status = "ok";
     } catch (e) { this.status = "error"; this.error = e.message; }
-    this.paint();
+    this.paint(); this.requestGuides();
   },
   paint() { const el = document.getElementById("sync-status"); if (el) el.innerHTML = syncLabel(); },
 };

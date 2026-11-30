@@ -65,7 +65,7 @@ function universalGuide(b) {
   const T = b.title, A = b.author && b.author !== "Unknown author" ? b.author : "the author";
   const V = v => v.split(";").map(x => x.split("|"));
   return { kind: "themes", universal: true,
-    note: "A general study guide that works for any book. Use it alongside your reading, and track chapters or pages on the book's page.",
+    note: "A general study guide that works for any book. A guide written for this specific book has been requested; it will replace this one automatically when it's ready.",
     parts: ["Before you read", "Key themes", "After you finish"],
     ch: [
       { p: 0, t: "Getting oriented", who: "Before you read", q: "What should I watch for as I read?",
@@ -85,7 +85,9 @@ function universalGuide(b) {
         v: V("Colossians 3:16|COL.3.16"), r: "Who will you share this book with, and what will you tell them?" },
     ] };
 }
-const guideFor = id => GUIDES[id] || (bookById[id]?.custom ? universalGuide(bookById[id]) : null);
+const titleKey = t => (t || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+const addedGuide = b => b && b.custom && typeof ADDED_GUIDES !== "undefined" ? ADDED_GUIDES[titleKey(b.title)] : null;
+const guideFor = id => GUIDES[id] || addedGuide(bookById[id]) || (bookById[id]?.custom ? universalGuide(bookById[id]) : null);
 const chapGuide = id => !!(guideFor(id) && guideFor(id).kind !== "themes");
 const isThemes = id => !!(guideFor(id) && guideFor(id).kind === "themes");
 let S = load();
@@ -538,11 +540,17 @@ function addBookSheet(prefill = "") {
   el.querySelector("#nb-save").onclick = () => {
     const title = el.querySelector("#nb-title").value.trim();
     if (!title) return el.querySelector("#nb-title").focus();
+    const match = BOOKS.find(x => titleKey(x.title) === titleKey(title));
+    if (match) {
+      el.remove(); if (S.hidden[match.id]) { delete S.hidden[match.id]; save(); refreshBooks(); }
+      toast("That book is already in the library"); bookQuery = ""; bookFilter = "all"; render(); setTimeout(() => openBook(match.id), 250); return;
+    }
     const id = "my-" + Date.now().toString(36);
     S.custom.push({ id, title, author: el.querySelector("#nb-author").value.trim() || "Unknown author", shelf: +el.querySelector("#nb-shelf").value, added: dkey() });
     const total = parseInt(el.querySelector("#nb-total").value, 10);
     if (total > 0) S.books[id] = { status: "want", unit: "ch", cur: 0, total, pct: 0, progress: "", note: "" };
     save(); refreshBooks(); el.remove(); bookQuery = ""; bookFilter = "all"; toast("Added to your library");
+    if (typeof Cloud !== "undefined") Cloud.requestGuides();
     if (location.hash !== "#books") go("books"); else render();
     setTimeout(() => openBook(id), 250);
   };
@@ -564,6 +572,8 @@ function openBook(id) {
       <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(shelfNames()[i])).join(" · ")}</div>
         <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
         <div class="text2 small">${esc(b.author)}</div></div></div>
+    ${!STUDY[id] && addedGuide(b)?.s ? `<div class="card flat" style="margin-bottom:16px"><div class="eyebrow" style="margin-bottom:6px">Summary</div>
+      <p style="margin:0;font:400 16.5px/1.6 var(--serif);color:#efe9dc">${esc(addedGuide(b).s)}</p></div>` : ""}
     ${STUDY[id] ? `<div class="card flat" style="margin-bottom:16px">
       <div class="eyebrow" style="margin-bottom:6px">Summary</div>
       <p style="margin:0;font:400 16.5px/1.6 var(--serif);color:#efe9dc">${esc(STUDY[id].s)}</p>

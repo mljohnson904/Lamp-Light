@@ -51,3 +51,24 @@ grant select, insert, update, delete on public.user_data to authenticated;
 grant select on public.book_guides to authenticated;
 grant insert on public.guide_reports to authenticated;
 grant all on public.user_data, public.book_guides, public.guide_reports to service_role;
+
+-- 5) Guide requests: when someone adds a book that has no written guide yet.
+--    One row per person per book, so the counts show real demand.
+create table if not exists public.book_requests (
+  id         bigint generated always as identity primary key,
+  title_key  text not null,               -- normalized title, used to match guides
+  title      text not null,
+  author     text not null default '',
+  user_id    uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (title_key, user_id)
+);
+alter table public.book_requests enable row level security;
+drop policy if exists "signed-in users request guides" on public.book_requests;
+create policy "signed-in users request guides" on public.book_requests for insert to authenticated with check (user_id = auth.uid());
+grant insert on public.book_requests to authenticated;
+grant all on public.book_requests to service_role;
+
+-- To see what to write next, run this in the SQL Editor:
+--   select title, author, count(*) as requests, min(created_at) as first_requested
+--   from public.book_requests group by title_key, title, author order by requests desc, first_requested;
