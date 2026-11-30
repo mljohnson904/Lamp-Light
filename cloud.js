@@ -64,6 +64,10 @@ const Cloud = {
     this.saveSession(this.withExpiry(s));
     return s;
   },
+  async deleteAccount() {
+    await this.api("/rest/v1/rpc/delete_my_account", { method: "POST", body: "{}" });
+    this.saveSession(null); localStorage.removeItem(AUTH_KEY + "-synced"); this.lastSync = null;
+  },
   async signOut() {
     try { await this.api("/auth/v1/logout", { method: "POST" }); } catch {}
     this.saveSession(null); localStorage.removeItem(AUTH_KEY + "-synced"); this.lastSync = null;
@@ -218,6 +222,7 @@ function signInSheet(after, mode = "signin") {
     <div class="field"><label>Password${mode === "signup" ? " (at least 8 characters)" : ""}</label>
       <input id="si-pass" type="password" autocomplete="${mode === "signup" ? "new-password" : "current-password"}" placeholder="Password"></div>
     ${mode === "signup" ? `<div class="field"><label>Confirm password</label><input id="si-pass2" type="password" autocomplete="new-password" placeholder="Password again"></div>` : ""}
+    ${mode === "signup" ? `<p class="xs muted" style="margin:4px 0 8px">By creating an account you agree to the <a href="terms.html">Terms of Use</a> and <a href="privacy.html">Privacy Policy</a>.</p>` : ""}
     <button class="primary block" id="si-go" style="margin-top:6px">${mode === "signup" ? "Create account" : "Sign in"}</button>
     ${mode === "signin" ? `<button class="ghost block" data-m="forgot" style="margin-top:6px">Forgot password?</button>` : ""}
     <p class="xs muted" id="si-msg" style="min-height:18px;margin:10px 0 0"></p></div>`}`;
@@ -283,6 +288,30 @@ function changePasswordSheet() {
     if (a.length < 8) return q("#cp-msg").textContent = "Use at least 8 characters.";
     if (a !== q("#cp-2").value) return q("#cp-msg").textContent = "The two passwords don't match.";
     try { await Cloud.setPassword(a); el.remove(); toast("Password changed"); } catch (e) { q("#cp-msg").textContent = e.message; }
+  };
+}
+function deleteAccountSheet() {
+  const el = document.createElement("div"); el.className = "sheet";
+  el.onclick = e => { if (e.target === el) el.remove(); };
+  el.innerHTML = `<div><div class="grabber"></div><div class="eyebrow" style="color:var(--rose)">Danger zone</div>
+    <div class="title" style="font-size:26px;margin:6px 0 10px">Delete your account?</div>
+    <p class="text2 small" style="margin:0 0 10px">This permanently deletes your account (${esc(Cloud.email)}), your cloud backup, and your guide requests. It can't be undone.</p>
+    <label class="check small" style="margin:12px 0"><input type="checkbox" id="da-local" style="width:20px;height:20px;accent-color:var(--rose)"> Also erase everything on this device</label>
+    <p class="xs muted" style="margin:0 0 12px">If you leave this unchecked, your notes and prayers stay on this device only.</p>
+    <div class="field"><label>Type DELETE to confirm</label><input id="da-confirm" autocapitalize="characters" autocomplete="off"></div>
+    <div class="row" style="flex-wrap:nowrap"><button style="flex:1" onclick="this.closest('.sheet').remove()">Cancel</button>
+      <button style="flex:1;background:var(--rose);color:#1d0b0b;box-shadow:none" id="da-go">Delete forever</button></div>
+    <p class="xs muted" id="da-msg" style="min-height:18px;margin:10px 0 0"></p></div>`;
+  document.body.appendChild(el);
+  const q = s => el.querySelector(s);
+  q("#da-go").onclick = async () => {
+    if (q("#da-confirm").value.trim().toUpperCase() !== "DELETE") return q("#da-msg").textContent = "Type DELETE to confirm.";
+    q("#da-go").disabled = true; q("#da-msg").textContent = "Deleting…";
+    try {
+      await Cloud.deleteAccount();
+      if (q("#da-local").checked) { localStorage.removeItem(KEY); S = defaults(); refreshBooks(); location.hash = ""; }
+      el.remove(); toast("Your account was deleted"); render();
+    } catch (e) { q("#da-msg").textContent = "Couldn't delete the account: " + e.message; q("#da-go").disabled = false; }
   };
 }
 async function signOutNow() {

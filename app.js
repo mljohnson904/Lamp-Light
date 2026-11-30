@@ -800,7 +800,7 @@ function welcome(_, el) {
       </div>
       <button class="primary block" style="margin-top:10px" onclick="wGo(1)">Get started</button>
       <button class="ghost block" style="margin-top:6px" onclick="signInSheet(() => { if (S.settings.onboarded) { location.hash = 'today'; render(); } else wGo(1); })">I already have an account · Sign in</button>
-      <p class="xs muted" style="margin-top:14px">Everything you write stays on this device.</p>
+      <p class="xs muted" style="margin-top:14px">Everything you write stays on this device unless you choose to back it up.<br><a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></p>
     </div>`;
   if (wStep === 1) body = `${dots}
     <div class="eyebrow">Step 1 of 4</div><h1 class="title">About you</h1><p class="subtitle">So the app can greet you and tailor your daily encouragement.</p>
@@ -858,14 +858,15 @@ function settings(_, el) {
     <div class="card flat">
       ${Cloud.signedIn ? `<div class="spread"><div><b>${esc(Cloud.email)}</b><div class="xs" id="sync-status">${syncLabel()}</div></div></div>
         <div class="row" style="margin-top:14px"><button style="flex:1" onclick="Cloud.sync()">Sync now</button><button style="flex:1" onclick="signOutNow()">Sign out</button></div>
-        <button class="ghost" style="margin-top:6px" onclick="changePasswordSheet()">Change password</button>`
+        <div class="row" style="margin-top:6px;justify-content:space-between"><button class="ghost" onclick="changePasswordSheet()">Change password</button>
+          <button class="ghost" style="color:var(--rose)" onclick="deleteAccountSheet()">Delete account</button></div>`
       : `<p class="small text2" style="margin:0 0 12px">Sign in to back up your notes, prayers, and progress, and use them on another device. Free.</p>
         <div class="row"><button class="primary" style="flex:1" onclick="signInSheet(null, 'signup')">Create account</button><button style="flex:1" onclick="signInSheet()">Sign in</button></div>`}
     </div>
     <div class="sec"><h2>Help</h2></div>
     <div class="card flat"><p class="small text2" style="margin:0 0 12px">Questions, ideas, or something not working? We'd love to hear from you.</p>
       <a class="btn block" href="mailto:fourthwatchlabs@gmail.com?subject=${encodeURIComponent("Lamp & Light support")}">Contact support</a>
-      <p class="xs muted" style="margin:10px 0 0">Lamp &amp; Light is made by Fourth Watch Labs.</p></div>
+      <p class="xs muted" style="margin:10px 0 0">Lamp &amp; Light is made by Fourth Watch Labs · <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms of Use</a></p></div>
     <div class="sec"><h2>Export</h2></div>
     <div class="card flat">
       <p class="small text2" style="margin:0 0 14px">Save a copy of everything as a file, for example to Files or iCloud Drive.</p>

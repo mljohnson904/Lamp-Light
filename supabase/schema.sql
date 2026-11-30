@@ -72,3 +72,5 @@ grant all on public.book_requests to service_role;
 -- To see what to write next, run this in the SQL Editor:
 --   select title, author, count(*) as requests, min(created_at) as first_requested
 --   from public.book_requests group by title_key, title, author order by requests desc, first_requested;
+
+-- 6) Account deletion: see supabase/delete-account.sql (run once).
