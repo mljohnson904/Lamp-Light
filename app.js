@@ -639,7 +639,7 @@ function guide(id, el) {
           <div style="padding:0 16px 16px">
             <div class="eyebrow" style="font-size:10px">The question</div>
             <p style="margin:4px 0 14px;font:italic 400 18px/1.5 var(--serif);color:#f4efe4">${esc(c.q)}</p>
-            <div class="eyebrow" style="font-size:10px">${id === "tactics" ? "Key idea" : "Key evidence"}</div>
+            <div class="eyebrow" style="font-size:10px">${["case-for-christ", "enough-faith"].includes(id) ? "Key evidence" : "Key idea"}</div>
             <p class="text2" style="margin:4px 0 14px">${esc(c.k)}</p>
             <div class="eyebrow" style="font-size:10px;margin-bottom:8px">Scripture</div>
             <div class="row" style="margin-bottom:16px">${c.v.map(([r, y]) => `<a class="chip gold" href="${youversion(y)}" target="_blank" rel="noopener">${esc(r)} ${icon("arrow", 12, 2)}</a>`).join("")}</div>
