@@ -59,6 +59,9 @@ function defaults() {
     books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}, hidden: {}, custom: []
   };
 }
+// Chapter guides drive a book's progress; theme guides sit alongside the normal chapter/page tracker.
+const chapGuide = id => !!(GUIDES[id] && GUIDES[id].kind !== "themes");
+const isThemes = id => !!(GUIDES[id] && GUIDES[id].kind === "themes");
 let S = load();
 refreshBooks();
 function load() {
@@ -209,13 +212,13 @@ function coverHTML(b, cls = "") {
 const bookTile = b => `<div class="bk" onclick="openBook('${b.id}')">${coverHTML(b)}
   <div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>`;
 const contCard = b => { const s = S.books[b.id] || {};
-  return `<div class="cont" onclick="${typeof GUIDES !== "undefined" && GUIDES[b.id] ? `go('guide/${b.id}')` : `openBook('${b.id}')`}">${coverHTML(b)}<div class="grow">
+  return `<div class="cont" onclick="${chapGuide(b.id) ? `go('guide/${b.id}')` : `openBook('${b.id}')`}">${coverHTML(b)}<div class="grow">
     <div class="h3 ellipsis" style="font-size:16px">${esc(b.title)}</div><div class="xs muted ellipsis">${esc(b.author)}</div>
     <div class="spread xs" style="margin:10px 0 6px"><span class="text2">${esc(s.progress || "In progress")}</span><span class="muted">${s.pct || 0}%</span></div>
     <div class="bar"><i style="width:${s.pct || 2}%"></i></div>
-    <button class="chip gold" style="margin-top:10px;border:0" onclick="event.stopPropagation();bumpBook('${b.id}')">${icon("plus", 12, 2.6)} ${GUIDES[b.id] ? "Chapter read" : s.unit === "pg" ? "Update page" : "Finished a chapter"}</button></div></div>`; };
+    <button class="chip gold" style="margin-top:10px;border:0" onclick="event.stopPropagation();bumpBook('${b.id}')">${icon("plus", 12, 2.6)} ${chapGuide(b.id) ? "Chapter read" : s.unit === "pg" ? "Update page" : "Finished a chapter"}</button></div></div>`; };
 function bumpBook(id) {
-  if (GUIDES[id]) { const rec = guideState(id), next = GUIDES[id].ch.findIndex((_, i) => !rec.chapters[i]?.done);
+  if (chapGuide(id)) { const rec = guideState(id), next = GUIDES[id].ch.findIndex((_, i) => !rec.chapters[i]?.done);
     if (next >= 0) toggleChapter(id, next); return; }
   const s = S.books[id];
   if (!s || !s.total || s.unit === "pg") return openBook(id);
@@ -526,7 +529,7 @@ function openBook(id) {
   el.onclick = e => { if (e.target === el) el.remove(); };
   el.innerHTML = `<div>
     <div class="grabber"></div>
-    ${GUIDES[id] ? `<button class="primary block" style="margin-bottom:16px" onclick="go('guide/${id}')">${icon("book", 18, 2)} Open chapter guide · ${GUIDES[id].ch.length} chapters</button>` : ""}
+    ${GUIDES[id] ? `<button class="primary block" style="margin-bottom:16px" onclick="go('guide/${id}')">${icon("book", 18, 2)} ${isThemes(id) ? `Open study guide · ${GUIDES[id].ch.length} sections` : `Open chapter guide · ${GUIDES[id].ch.length} chapters`}</button>` : ""}
     <div style="display:flex;gap:18px;align-items:flex-end;margin-bottom:18px">${coverHTML(b, "lg")}
       <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(shelfNames()[i])).join(" · ")}</div>
         <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
@@ -538,7 +541,7 @@ function openBook(id) {
     </div>` : ""}
     <div class="seg">${[["want", "To read"], ["reading", "Reading"], ["done", "Finished"]].map(([k, l]) =>
       `<button class="${s.status === k ? "on" : ""}" data-s="${k}">${l}</button>`).join("")}</div>
-    ${GUIDES[id] ? `<div class="card flat" style="margin-top:16px;padding:14px">
+    ${chapGuide(id) ? `<div class="card flat" style="margin-top:16px;padding:14px">
         <div class="spread small"><span class="text2">${esc(s.progress || "Not started")}</span><b class="ref">${s.pct || 0}%</b></div>
         <div class="bar" style="margin-top:8px"><i style="width:${s.pct || 0}%"></i></div>
         <p class="xs muted" style="margin:8px 0 0">Progress updates automatically as you mark chapters read in the guide.</p></div>`
@@ -570,7 +573,7 @@ function openBook(id) {
   let status = s.status, unit = s.unit || "ch", pct = s.pct || 0;
   const q = sel => el.querySelector(sel), num = sel => Math.max(0, parseInt(q(sel)?.value, 10) || 0);
   const calc = () => {
-    if (GUIDES[id]) return;
+    if (chapGuide(id)) return;
     let cur = num("#b-cur"), total = num("#b-total");
     if (total && cur > total) { cur = total; q("#b-cur").value = cur; }
     if (total) pct = Math.round(cur / total * 100);
@@ -583,10 +586,10 @@ function openBook(id) {
   const setStatus = v => { status = v; el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x.dataset.s === v)); };
   el.querySelectorAll("[data-s]").forEach(btn => btn.onclick = () => {
     setStatus(btn.dataset.s);
-    if (status === "done" && !GUIDES[id] && num("#b-total")) q("#b-cur").value = num("#b-total");
+    if (status === "done" && !chapGuide(id) && num("#b-total")) q("#b-cur").value = num("#b-total");
     calc();
   });
-  if (!GUIDES[id]) {
+  if (!chapGuide(id)) {
     el.querySelectorAll("[data-u]").forEach(btn => btn.onclick = () => {
       unit = btn.dataset.u; el.querySelectorAll("[data-u]").forEach(x => x.classList.toggle("on", x === btn)); calc(); });
     q("#b-plus").onclick = () => { q("#b-cur").value = num("#b-cur") + 1; calc(); };
@@ -596,7 +599,7 @@ function openBook(id) {
   }
   q("#b-save").onclick = () => {
     if (pct > 0 && status === "want") status = "reading";
-    const extra = GUIDES[id] ? {} : (() => { const cur = num("#b-cur"), total = num("#b-total");
+    const extra = chapGuide(id) ? {} : (() => { const cur = num("#b-cur"), total = num("#b-total");
       return { unit, cur, total, progress: total ? `${unit === "pg" ? "Page" : "Chapter"} ${cur} of ${total}` : (cur ? `${unit === "pg" ? "Page" : "Chapter"} ${cur}` : s.progress || "") }; })();
     const rec = Object.assign({}, s, extra, { status, pct: status === "done" ? 100 : pct, note: q("#b-note").value.trim(),
       answers: [...el.querySelectorAll("[data-q]")].map(t => t.value.trim()) });
@@ -620,11 +623,11 @@ function guide(id, el) {
   const next = g.ch.findIndex((_, i) => !rec.chapters[i]?.done);
   el.innerHTML = `
     <button class="ghost" onclick="go('books')">${icon("back", 18, 2.2)} Library</button>
-    <div class="eyebrow" style="margin-top:6px">Chapter guide</div><h1 class="title">${esc(b.title)}</h1>
+    <div class="eyebrow" style="margin-top:6px">${g.kind === "themes" ? "Study guide" : "Chapter guide"}</div><h1 class="title">${esc(b.title)}</h1>
     <p class="subtitle">${esc(b.author)}</p>
     ${g.note ? `<p class="xs muted" style="margin:-12px 0 16px">${esc(g.note)}</p>` : ""}
     <div class="card ringwrap">${ring(done / n * 100, 96, "complete")}
-      <div class="grow"><div class="h3">${done} of ${n} chapters</div>
+      <div class="grow"><div class="h3">${done} of ${n} ${g.kind === "themes" ? "sections" : "chapters"}</div>
         <div class="small muted" style="margin:4px 0 0">${next < 0 ? "Finished. Well done!" : `Next: <span class="text2">${esc(g.ch[next].t)}</span>`}</div>
         ${next >= 0 ? `<button class="primary" style="margin-top:12px" onclick="openChapter(${next})">${done ? "Continue" : "Start"} reading</button>` : ""}</div></div>
     ${g.parts.map((part, pi) => {
@@ -633,7 +636,7 @@ function guide(id, el) {
         const cs = rec.chapters[i] || {};
         return `<details class="card flat chap" id="ch${i}" style="padding:0" ${i === next && done ? "" : ""}>
           <summary style="list-style:none;cursor:pointer;padding:16px;display:flex;gap:14px;align-items:center">
-            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (g.parts[pi] === "Introduction" || g.parts[pi] === "Conclusion" ? "•" : g.ch.slice(0, i).filter(x => !["Introduction", "Conclusion"].includes(g.parts[x.p])).length + 1)}</span>
+            <span class="avatar" style="width:38px;height:38px;font-size:14px;${cs.done ? "background:var(--green)" : "background:var(--surface3);color:var(--gold2);box-shadow:inset 0 0 0 1px var(--hair2)"}">${cs.done ? icon("check", 16, 3) : (["Introduction", "Conclusion", "Before you read", "After you finish"].includes(g.parts[pi]) ? "•" : g.ch.slice(0, i).filter(x => !["Introduction", "Conclusion", "Before you read", "After you finish"].includes(g.parts[x.p])).length + 1)}</span>
             <div class="grow"><div style="font-weight:650">${esc(c.t)}</div><div class="xs muted">${esc(c.who)}</div></div>
             <span class="muted" style="transform:rotate(180deg)">${icon("back", 16, 2)}</span></summary>
           <div style="padding:0 16px 16px">
@@ -649,7 +652,7 @@ function guide(id, el) {
             <p style="margin:4px 0 8px;font-weight:600">${esc(c.r)}</p>
             <textarea placeholder="My answer…" oninput="chapterAnswer('${id}',${i},this.value)">${esc(cs.a)}</textarea>
             <div class="check" style="margin-top:14px" onclick="toggleChapter('${id}',${i})">
-              <span class="box ${cs.done ? "on" : ""}">${icon("check", 16, 3)}</span><span>${cs.done ? "Read" : "Mark chapter as read"}</span></div>
+              <span class="box ${cs.done ? "on" : ""}">${icon("check", 16, 3)}</span><span>${cs.done ? "Done" : g.kind === "themes" ? "Mark as done" : "Mark chapter as read"}</span></div>
           </div></details>`;
       }).join("");
     }).join("")}`;
@@ -664,6 +667,7 @@ function toggleChapter(id, i) {
   const g = GUIDES[id], rec = guideState(id);
   const c = rec.chapters[i] = rec.chapters[i] || {};
   c.done = !c.done;
+  if (g.kind === "themes") { save(); if (c.done) toast("Section complete"); rerender(); const d0 = $("#ch" + i); if (d0 && !c.done) d0.open = true; return; }
   const done = g.ch.filter((_, k) => rec.chapters[k]?.done).length, next = g.ch.findIndex((_, k) => !rec.chapters[k]?.done);
   rec.pct = Math.round(done / g.ch.length * 100);
   rec.status = done === g.ch.length ? "done" : done ? "reading" : rec.status === "done" ? "reading" : rec.status;
