@@ -77,7 +77,7 @@ function load() {
     d.family = (d.family || []).map(f => Object.assign({ role: legacyRoles[f.id] || "other" }, f));
     Object.assign(d.settings, {
       onboarded: true, role: "husband", translation: "esv",
-      esvKey: d.settings.esvKey || (typeof DEFAULT_ESV_KEY !== "undefined" ? DEFAULT_ESV_KEY : ""),
+      esvKey: d.settings.esvKey || "",
       name: d.settings.name || "Michael", times: { am: "05:00", mid: "10:20", pm: "20:30" }, midLabel: "Planning-period pause"
     });
     d.verseCache = {};
