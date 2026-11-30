@@ -47,20 +47,32 @@ const SHELF_STYLE = [
 
 function defaults() {
   return {
-    settings: { esvKey: "", name: "Michael" },
-    family: [
-      { id: "wife", label: "My wife" },
-      { id: "d15", label: "My daughter (15)" },
-      { id: "s14", label: "My son (14)" },
-      { id: "d9", label: "My daughter (9)" },
-    ],
+    settings: { name: "", role: "", translation: "web", esvKey: "", times: { am: "06:00", mid: "12:00", pm: "20:30" }, onboarded: false },
+    family: [],
     books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}
   };
 }
 let S = load();
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) return Object.assign(defaults(), d); } catch {}
-  return defaults();
+  let d = null;
+  try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (!d) return defaults();
+  d = Object.assign(defaults(), d);
+  d.settings = Object.assign(defaults().settings, d.settings);
+  // Copies saved before the welcome screen existed belong to the original user: keep their ESV setup,
+  // family, and planning-period schedule exactly as they were.
+  if (!d.settings.onboarded) {
+    const legacyRoles = { wife: "spouse", d15: "daughter", s14: "son", d9: "daughter" };
+    d.family = (d.family || []).map(f => Object.assign({ role: legacyRoles[f.id] || "other" }, f));
+    Object.assign(d.settings, {
+      onboarded: true, role: "husband", translation: "esv",
+      esvKey: d.settings.esvKey || (typeof DEFAULT_ESV_KEY !== "undefined" ? DEFAULT_ESV_KEY : ""),
+      name: d.settings.name || "Michael", times: { am: "05:00", mid: "10:20", pm: "20:30" }, midLabel: "Planning-period pause"
+    });
+    d.verseCache = {};
+    localStorage.setItem(KEY, JSON.stringify(d));
+  }
+  return d;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 function toast(msg) {
@@ -76,10 +88,35 @@ const dayIndex = (d = new Date()) => Math.floor(new Date(d.getFullYear(), d.getM
 const nice = k => new Date(k + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 const short = k => new Date(k + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const todayVerse = () => VERSES[dayIndex() % VERSES.length];
-const todayAction = () => FAMILY_ACTIONS[dayIndex() % FAMILY_ACTIONS.length];
+const hasSpouse = () => S.family.some(f => f.role === "spouse");
+const hasKids = () => S.family.some(f => f.role === "son" || f.role === "daughter");
+function todayAction() {
+  const list = FAMILY_ACTIONS.filter(a => !a.need || (a.need === "s" && hasSpouse()) || (a.need === "k" && hasKids()));
+  const sp = S.settings.role === "wife" ? "husband" : "wife";
+  return list[dayIndex() % list.length].t.replace(/\{sp\}/g, sp);
+}
+function familyTitle() {
+  const r = S.settings.role, k = hasKids();
+  if (r === "husband") return k ? "Husband &amp; father" : "Husband";
+  if (r === "wife") return k ? "Wife &amp; mother" : "Wife";
+  return k ? "Parent" : "Love your neighbor";
+}
+const fmtTime = t => { const [h, m] = (t || "12:00").split(":").map(Number); return `${(h % 12) || 12}:${pad(m)}${h < 12 ? "am" : "pm"}`; };
+const pronoun = f => f.role === "son" ? "him" : f.role === "daughter" ? "her" : f.role === "spouse" ? (S.settings.role === "wife" ? "him" : "her") : "them";
 const todayFamilyVerse = () => FAMILY_VERSES[dayIndex() % FAMILY_VERSES.length];
 const todayMidday = () => MIDDAY_PROMPTS[dayIndex() % MIDDAY_PROMPTS.length];
-const youversion = y => `https://www.bible.com/bible/59/${y}.ESV`;
+// ---------- translations ----------
+const TR = {
+  web: { name: "WEB", full: "World English Bible", yv: 206, about: "Modern English. Public domain, free to use.",
+         lamp: "Your word is a lamp to my feet, and a light for my path.", copy: "Scripture quotations are from the World English Bible (WEB), which is in the public domain." },
+  kjv: { name: "KJV", full: "King James Version", yv: 1, about: "The classic 1611 translation. Public domain.",
+         lamp: "Thy word is a lamp unto my feet, and a light unto my path.", copy: "Scripture quotations are from the King James Version (KJV), which is in the public domain in the United States." },
+  esv: { name: "ESV", full: "English Standard Version", yv: 59, about: "Needs your own free personal key from api.esv.org.",
+         lamp: "Your word is a lamp to my feet and a light to my path.", copy: "Scripture quotations are from the ESV® Bible, © 2001 by Crossway. Used by permission. All rights reserved." },
+};
+const tr = () => TR[S.settings.translation] || TR.web;
+const tName = () => tr().name;
+const youversion = y => `https://www.bible.com/bible/${tr().yv}/${y}.${tr().name}`;
 const hasNote = k => { const n = S.notes[k]; return n && (n.stood || n.praying || n.midday); };
 function streak() {
   let n = 0; const d = new Date();
@@ -88,10 +125,22 @@ function streak() {
   return n;
 }
 
-// ---------- ESV text ----------
-const esvKey = () => S.settings.esvKey || (typeof DEFAULT_ESV_KEY !== "undefined" ? DEFAULT_ESV_KEY : "");
+// ---------- Scripture text ----------
+const esvKey = () => S.settings.esvKey;
+async function verseText(ref) {
+  const t = S.settings.translation in TR ? S.settings.translation : "web", ck = t + "|" + ref;
+  if (S.verseCache[ck]) return S.verseCache[ck];
+  let text;
+  if (t === "esv") text = await esvText(ref);
+  else {
+    const r = await fetch(`https://bible-api.com/${encodeURIComponent(ref)}?translation=${t}`);
+    if (!r.ok) throw new Error("bible-api " + r.status);
+    text = ((await r.json()).text || "").replace(/\s+/g, " ").trim();
+  }
+  if (text) { S.verseCache[ck] = text; save(); }
+  return text;
+}
 async function esvText(ref) {
-  if (S.verseCache[ref]) return S.verseCache[ref];
   if (!esvKey()) return null;
   const url = "https://api.esv.org/v3/passage/text/?" + new URLSearchParams({
     q: ref, "include-headings": "false", "include-footnotes": "false", "include-verse-numbers": "false",
@@ -100,15 +149,13 @@ async function esvText(ref) {
   const r = await fetch(url, { headers: { Authorization: "Token " + esvKey() } });
   if (!r.ok) throw new Error("ESV " + r.status);
   const j = await r.json();
-  const text = (j.passages || []).join(" ").replace(/\s+/g, " ").trim();
-  if (text) { S.verseCache[ref] = text; save(); }
-  return text;
+  return (j.passages || []).join(" ").replace(/\s+/g, " ").trim();
 }
 async function fillVerse(el, ref) {
   if (!el) return;
   try {
-    const t = await esvText(ref);
-    el.innerHTML = t ? esc(t) : `<span class="muted small">Add an ESV key in Settings to show the verse here.</span>`;
+    const t = await verseText(ref);
+    el.innerHTML = t ? esc(t) : `<span class="muted small">Add your ESV key in Settings, or switch to a free translation.</span>`;
   } catch {
     el.innerHTML = `<span class="muted small">Couldn't load the verse right now. Tap the reference to read it in YouVersion.</span>`;
   }
@@ -116,11 +163,12 @@ async function fillVerse(el, ref) {
 
 // ---------- routing ----------
 const TABS = [["today", "Today", "sun"], ["notes", "Notes", "pen"], ["prayer", "Prayer", "pray"], ["books", "Library", "book"]];
-const views = { today, notes, prayer, books, settings, guide };
+const views = { today, notes, prayer, books, settings, guide, welcome };
 function go(v) { location.hash = v; }
 function render() {
   const [v, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
-  const view = views[v] ? v : "today";
+  const view = !S.settings.onboarded ? "welcome" : views[v] && v !== "welcome" ? v : "today";
+  document.body.classList.toggle("onboarding", view === "welcome");
   const tab = view === "guide" ? "books" : view;
   $("#nav").innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${k === tab ? "on" : ""}">${icon(i, 22, k === tab ? 2.1 : 1.8)}${l}</a>`).join("");
   const m = $("#app"); m.innerHTML = `<div class="view"></div>`;
@@ -184,14 +232,14 @@ function today(_, el) {
 
   el.innerHTML = `
     <div class="eyebrow">${nice(k)}</div>
-    <h1 class="title">${greet}, ${esc(S.settings.name)}</h1>
-    <p class="subtitle">"Your word is a lamp to my feet and a light to my path." <span class="muted">Psalm 119:105</span></p>
+    <h1 class="title">${greet}${S.settings.name ? ", " + esc(S.settings.name) : ""}</h1>
+    <p class="subtitle">"${esc(tr().lamp)}" <span class="muted">Psalm 119:105</span></p>
 
     <div class="card hero">
       <div class="qmark">“</div>
       <div class="spread"><span class="eyebrow">Verse of the day</span><span class="chip gold">${esc(v.theme)}</span></div>
       <div class="scripture" id="vtext"><span class="muted small">Loading…</span></div>
-      <div class="refrow"><span class="ref">${esc(v.ref)} · ESV</span>
+      <div class="refrow"><span class="ref">${esc(v.ref)} · ${tName()}</span>
         <a class="chip" href="${youversion(v.y)}" target="_blank" rel="noopener">YouVersion ${icon("arrow", 13, 2)}</a></div>
     </div>
 
@@ -217,8 +265,8 @@ function today(_, el) {
     </div>
 
     <div class="card flat">
-      <div class="spread"><span class="eyebrow">Midday</span><span class="xs muted">10:20 – 11:51</span></div>
-      <div class="h3" style="margin:4px 0 4px">Planning-period pause</div>
+      <div class="spread"><span class="eyebrow">Midday</span><span class="xs muted">${fmtTime(S.settings.times.mid)}</span></div>
+      <div class="h3" style="margin:4px 0 4px">${esc(S.settings.midLabel || "Midday pause")}</div>
       <p class="text2" style="margin:0 0 12px">${esc(todayMidday())}</p>
       <textarea id="n-midday" placeholder="Optional: a line about it" style="min-height:58px">${esc(n.midday)}</textarea>
       <button class="ghost" onclick="saveToday()">Save</button>
@@ -232,15 +280,15 @@ function today(_, el) {
         ${prayed ? "" : `<button class="primary" style="flex:1" onclick="markPrayed()">I prayed today</button>`}</div>
     </div>
 
-    <div class="sec"><h2>Husband &amp; father</h2><span class="meta">Today</span></div>
+    <div class="sec"><h2>${familyTitle()}</h2><span class="meta">Today</span></div>
     <div class="card">
       <div class="scripture sm" id="fvtext"><span class="muted small">Loading…</span></div>
-      <a class="ref" href="${youversion(fv.y)}" target="_blank" rel="noopener">${esc(fv.ref)} · ESV</a>
+      <a class="ref" href="${youversion(fv.y)}" target="_blank" rel="noopener">${esc(fv.ref)} · ${tName()}</a>
       <hr>
       <div class="eyebrow" style="margin-bottom:6px">Today's action</div>
       <p style="margin:0 0 14px;font-size:16.5px">${esc(todayAction())}</p>
       <div class="check" onclick="toggleFamily()"><span class="box ${n.family ? "on" : ""}">${icon("check", 16, 3)}</span>
-        <span class="${n.family ? "text2" : ""}">${n.family ? "Done. Well done, Dad." : "Mark as done"}</span></div>
+        <span class="${n.family ? "text2" : ""}">${n.family ? "Done. Well done!" : "Mark as done"}</span></div>
     </div>`;
   fillVerse($("#vtext"), v.ref);
   fillVerse($("#fvtext"), fv.ref);
@@ -313,11 +361,11 @@ function prayer(_, el) {
     <p class="subtitle">1 Thessalonians 5:17</p>
 
     <div class="sec" style="margin-top:0"><h2>My family</h2><span class="meta">Tap to add a request</span></div>
-    <div class="card flat list">${S.family.map((f, i) => {
+    <div class="card flat list">${S.family.length ? "" : `<div class="empty" style="padding:14px">Add your family in <a href="#settings">Settings</a> to pray for them by name.</div>`}${S.family.map((f, i) => {
       const c = S.prayers.filter(p => p.who === f.id && !p.answered).length;
       return `<div class="li" style="cursor:pointer" onclick="addPrayer('${f.id}')">
         <div class="avatar" style="background:${AV[i % 4]}">${esc(initials(f.label) || "♥")}</div>
-        <div class="grow"><div style="font-weight:600">${esc(f.label)}</div><div class="xs muted">${c ? c + " open request" + (c > 1 ? "s" : "") : "Pray for " + ({ wife: "her", s14: "him" }[f.id] || (/son/i.test(f.label) ? "him" : "her")) + " by name today"}</div></div>
+        <div class="grow"><div style="font-weight:600">${esc(f.label)}</div><div class="xs muted">${c ? c + " open request" + (c > 1 ? "s" : "") : "Pray for " + pronoun(f) + " by name today"}</div></div>
         <span class="muted">${icon("plus", 18, 2)}</span></div>`; }).join("")}</div>
 
     <div class="card" id="newp">
@@ -566,34 +614,149 @@ function toggleChapter(id, i) {
 }
 
 // ---------- SETTINGS ----------
+const ROLE_LABEL = { spouse: "Spouse", son: "Son", daughter: "Daughter", other: "Other" };
+const newId = () => Math.random().toString(36).slice(2, 9);
+function familyEditor(list) {
+  return `<div id="fam">${list.map((f, i) => `
+    <div class="row" style="flex-wrap:nowrap;margin-bottom:10px" data-row="${i}">
+      <input data-name value="${esc(f.label)}" placeholder="Name" style="flex:1">
+      <select data-role style="width:120px;flex:none">${Object.entries(ROLE_LABEL).map(([k, l]) => `<option value="${k}" ${f.role === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <button aria-label="Remove" style="width:44px;height:44px;padding:0;flex:none" onclick="famRemove(${i})">${icon("x", 16, 2)}</button>
+    </div>`).join("")}</div>
+    <button class="ghost" onclick="famAdd()">${icon("plus", 16, 2.4)} Add a person</button>`;
+}
+let famDraft = [];
+function famRead() {
+  document.querySelectorAll("#fam [data-row]").forEach(r => {
+    const f = famDraft[+r.dataset.row]; f.label = r.querySelector("[data-name]").value.trim(); f.role = r.querySelector("[data-role]").value; });
+}
+function famAdd() { famRead(); famDraft.push({ id: newId(), label: "", role: hasSpouseDraft() ? "daughter" : "spouse" }); $("#famwrap").innerHTML = familyEditor(famDraft); }
+function famRemove(i) { famRead(); famDraft.splice(i, 1); $("#famwrap").innerHTML = familyEditor(famDraft); }
+const hasSpouseDraft = () => famDraft.some(f => f.role === "spouse");
+const famCommit = () => { famRead(); S.family = famDraft.filter(f => f.label).map(f => Object.assign({}, f)); };
+
+function translationPicker() {
+  const t = S.settings.translation;
+  return Object.entries(TR).map(([k, x]) => `
+    <div class="card flat" style="cursor:pointer;padding:14px;margin-bottom:10px;${t === k ? "box-shadow:inset 0 0 0 1.5px var(--gold)" : ""}" onclick="pickTranslation('${k}')">
+      <div class="spread"><div><b>${x.full}</b> <span class="muted">(${x.name})</span></div>
+        <span class="box ${t === k ? "on" : ""}" style="width:22px;height:22px;border-radius:50%">${icon("check", 13, 3)}</span></div>
+      <div class="xs muted" style="margin-top:4px">${x.about}${k === "web" ? " Recommended." : ""}</div>
+      ${k === "esv" && t === "esv" ? `<input id="esvkey" value="${esc(S.settings.esvKey)}" placeholder="Paste your ESV API key" autocomplete="off" autocapitalize="off" style="margin-top:10px" onclick="event.stopPropagation()" oninput="S.settings.esvKey=this.value.trim();S.verseCache={};save()">` : ""}
+    </div>`).join("");
+}
+function pickTranslation(k) { S.settings.translation = k; save(); const w = $("#trwrap"); if (w) w.innerHTML = translationPicker(); }
+
+// Calendar file with three daily reminders that open the app.
+function calendarFile() {
+  const base = location.href.split("#")[0];
+  const t = S.settings.times, d = new Date(); d.setDate(d.getDate() + 1);
+  const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const ev = (key, title, desc, hash) => { const [h, m] = t[key].split(":");
+    return ["BEGIN:VEVENT", `UID:lamp-light-${key}-${day}@lamplight`, `DTSTAMP:${day}T000000Z`, `DTSTART:${day}T${h}${m}00`, `DURATION:PT10M`,
+      "RRULE:FREQ=DAILY", `SUMMARY:${title}`, `DESCRIPTION:${desc}\\n${base}#${hash}`, `URL:${base}#${hash}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${title}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT"].join("\r\n"); };
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Lamp & Light//EN", "CALSCALE:GREGORIAN",
+    ev("am", "Lamp & Light: Morning reading", "Read today's verse and write a short note.", "today"),
+    ev("mid", "Lamp & Light: " + (S.settings.midLabel || "Midday pause"), "Take two minutes to pray.", "today"),
+    ev("pm", "Lamp & Light: Evening reflection", "Look back on today and add to your prayer list.", "notes"),
+    "END:VCALENDAR"].join("\r\n");
+  const a = document.createElement("a");
+  a.href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+  a.download = "lamp-and-light-reminders.ics"; document.body.appendChild(a); a.click(); a.remove();
+}
+const timeFields = () => `
+  ${[["am", "Morning reading"], ["mid", "Midday pause"], ["pm", "Evening reflection"]].map(([k, l]) => `
+    <div class="spread" style="margin-bottom:10px"><span>${l}</span>
+      <input type="time" value="${S.settings.times[k]}" style="width:140px" onchange="S.settings.times['${k}']=this.value;save()"></div>`).join("")}`;
+
+// ---------- WELCOME ----------
+let wStep = 0;
+function welcome(_, el) {
+  const steps = 5;
+  const dots = `<div class="row" style="justify-content:center;gap:6px;margin:0 0 22px">${Array.from({ length: steps }, (_, i) =>
+    `<span style="width:${i === wStep ? 22 : 7}px;height:7px;border-radius:7px;background:${i <= wStep ? "var(--gold)" : "var(--surface3)"};transition:all .3s"></span>`).join("")}</div>`;
+  const nav = (next = "Continue", back = true) => `<div class="row" style="margin-top:22px;flex-wrap:nowrap">
+    ${back ? `<button style="flex:1" onclick="wGo(-1)">Back</button>` : ""}<button class="primary" style="flex:2" onclick="wGo(1)">${next}</button></div>`;
+  let body = "";
+  if (wStep === 0) body = `
+    <div style="text-align:center;padding-top:6vh">
+      <div style="width:88px;height:88px;margin:0 auto 22px;border-radius:26px;display:grid;place-items:center;background:linear-gradient(145deg,#2a2416,#141209);box-shadow:inset 0 0 0 1px rgba(224,184,98,.4),0 20px 50px rgba(224,184,98,.15)">
+        <svg width="40" height="46" viewBox="0 0 14 16"><path d="M7 0C5 3 3.5 4.6 3.5 7.2A3.5 3.5 0 0 0 10.5 7.2C10.5 4.6 9 3 7 0Z" fill="#e0b862"/><rect x="1" y="11" width="12" height="2.4" rx="1.2" fill="#e0b862"/><rect x="4" y="14" width="6" height="2" rx="1" fill="#a8843c"/></svg></div>
+      <h1 class="title" style="font-size:40px">Lamp &amp; Light</h1>
+      <p class="scripture sm" style="max-width:420px;margin:14px auto 6px">"${esc(TR.web.lamp)}"</p>
+      <p class="xs muted" style="margin:0 0 28px">Psalm 119:105</p>
+      <div class="card flat" style="text-align:left">
+        ${[["sun", "A verse every day", "with books from your library on the same theme"], ["pen", "Daily reflection", "two simple questions to start a journaling habit"],
+           ["pray", "A prayer list", "pray for your family by name and record answered prayers"], ["book", "A 92-book library", "summaries, reflection questions, and chapter guides"]].map(([i, t, d]) =>
+          `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:8px 0"><span style="color:var(--gold);flex:none">${icon(i, 22, 1.9)}</span><div><b>${t}</b><div class="small muted">${d}</div></div></div>`).join("")}
+      </div>
+      <button class="primary block" style="margin-top:10px" onclick="wGo(1)">Get started</button>
+      <p class="xs muted" style="margin-top:14px">Everything you write stays on this device.</p>
+    </div>`;
+  if (wStep === 1) body = `${dots}
+    <div class="eyebrow">Step 1 of 4</div><h1 class="title">About you</h1><p class="subtitle">So the app can greet you and tailor your daily encouragement.</p>
+    <div class="card"><div class="field" style="margin-top:0"><label>Your first name</label><input id="w-name" value="${esc(S.settings.name)}" placeholder="First name" autocomplete="given-name"></div>
+      <div class="field"><label>Which describes you?</label><div class="seg" id="w-role">${[["husband", "Husband"], ["wife", "Wife"], ["single", "Not married"]].map(([k, l]) =>
+        `<button class="${S.settings.role === k ? "on" : ""}" data-r="${k}" onclick="document.querySelectorAll('#w-role button').forEach(b=>b.classList.toggle('on',b===this))">${l}</button>`).join("")}</div></div></div>
+    ${nav()}`;
+  if (wStep === 2) { famDraft = S.family.map(f => Object.assign({}, f));
+    if (!famDraft.length && (S.settings.role === "husband" || S.settings.role === "wife")) famDraft.push({ id: newId(), label: "", role: "spouse" });
+    body = `${dots}
+    <div class="eyebrow">Step 2 of 4</div><h1 class="title">Your family</h1><p class="subtitle">Add the people you want to pray for by name every day. You can skip this and add them later.</p>
+    <div class="card" id="famwrap">${familyEditor(famDraft)}</div>${nav()}`; }
+  if (wStep === 3) body = `${dots}
+    <div class="eyebrow">Step 3 of 4</div><h1 class="title">Bible translation</h1><p class="subtitle">Used for your daily verses. You can change it anytime in Settings.</p>
+    <div id="trwrap">${translationPicker()}</div>${nav()}`;
+  if (wStep === 4) body = `${dots}
+    <div class="eyebrow">Step 4 of 4</div><h1 class="title">Your daily rhythm</h1><p class="subtitle">Pick three short moments in your day.</p>
+    <div class="card">${timeFields()}
+      <button class="block" style="margin-top:6px" onclick="calendarFile()">${icon("clock", 16, 2)} Add reminders to my calendar</button>
+      <p class="xs muted" style="margin:8px 0 0">Downloads three daily calendar events that open the app. On iPhone, open the downloaded file and tap "Add All."</p></div>
+    <div class="card flat"><b>Put it on your home screen</b><p class="small muted" style="margin:6px 0 0">In Safari, tap Share, then "Add to Home Screen." It opens like a regular app and works offline.</p></div>
+    ${nav("Start my journey")}`;
+  el.innerHTML = body;
+}
+function wGo(d) {
+  if (wStep === 1) { S.settings.name = ($("#w-name")?.value || "").trim(); const r = document.querySelector("#w-role button.on"); S.settings.role = r ? r.dataset.r : ""; }
+  if (wStep === 2) famCommit();
+  if (wStep === 3 && d > 0 && S.settings.translation === "esv" && !S.settings.esvKey) { toast("Paste your ESV key, or pick WEB or KJV"); return; }
+  save();
+  if (wStep === 4 && d > 0) { S.settings.onboarded = true; save(); wStep = 0; location.hash = "today"; render(); toast("Welcome" + (S.settings.name ? ", " + S.settings.name : "")); return; }
+  wStep = Math.max(0, wStep + d); render();
+}
+
+// ---------- SETTINGS ----------
 function settings(_, el) {
+  famDraft = S.family.map(f => Object.assign({}, f));
   el.innerHTML = `
     <div class="eyebrow">Preferences</div><h1 class="title">Settings</h1><div style="height:14px"></div>
-    <div class="sec" style="margin-top:0"><h2>You &amp; your family</h2></div>
+    <div class="sec" style="margin-top:0"><h2>About you</h2></div>
     <div class="card flat">
       <div class="field" style="margin-top:0"><label>Your name</label><input id="s-name" value="${esc(S.settings.name)}"></div>
-      ${S.family.map(f => `<div class="field"><label>${({ wife: "Wife", d15: "Daughter (15)", s14: "Son (14)", d9: "Daughter (9)" })[f.id] || "Family"}</label><input data-f="${f.id}" value="${esc(f.label)}"></div>`).join("")}
-      <p class="xs muted" style="margin:0">Type their first names. Names stay on this phone only.</p>
+      <div class="field"><label>Which describes you?</label><select id="s-role">${[["husband", "Husband"], ["wife", "Wife"], ["single", "Not married"]].map(([k, l]) =>
+        `<option value="${k}" ${S.settings.role === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
     </div>
-    <div class="sec"><h2>Scripture</h2></div>
-    <div class="card flat">
-      <div class="field" style="margin-top:0"><label>ESV API key</label>
-        <input id="s-key" value="${esc(S.settings.esvKey)}" placeholder="Built-in key in use" autocomplete="off" autocapitalize="off"></div>
-      <p class="xs muted" style="margin:0">A key is built in. Paste a new one from api.esv.org only to replace it.<br>Scripture quotations are from the ESV® Bible, © 2001 by Crossway. Used by permission. All rights reserved.</p>
-    </div>
-    <button class="primary block" onclick="saveSettings()">Save settings</button>
+    <div class="sec"><h2>Family</h2><span class="meta">Names stay on this device</span></div>
+    <div class="card flat" id="famwrap">${familyEditor(famDraft)}</div>
+    <button class="primary block" onclick="saveSettings()">Save</button>
+    <div class="sec"><h2>Bible translation</h2></div>
+    <div id="trwrap">${translationPicker()}</div>
+    <p class="xs muted">${esc(tr().copy)}</p>
+    <div class="sec"><h2>Daily rhythm</h2></div>
+    <div class="card flat">${timeFields()}
+      <button class="block" style="margin-top:6px" onclick="calendarFile()">${icon("clock", 16, 2)} Add reminders to my calendar</button></div>
     <div class="sec"><h2>Backup</h2></div>
     <div class="card flat">
-      <p class="small text2" style="margin:0 0 14px">Your notes, prayers, and progress live only on this phone. Export a backup now and then and save it to Files or iCloud Drive.</p>
+      <p class="small text2" style="margin:0 0 14px">Your notes, prayers, and progress live only on this device. Export a backup now and then and save it to Files or iCloud Drive.</p>
       <div class="row"><button style="flex:1" onclick="exportData()">${icon("download", 16, 2)} Export</button>
         <label class="btn" style="flex:1">Restore<input type="file" accept="application/json" style="display:none" onchange="importData(this.files[0])"></label></div>
     </div>`;
 }
 function saveSettings() {
-  S.settings.esvKey = $("#s-key").value.trim();
-  S.settings.name = $("#s-name").value.trim() || "Michael";
-  document.querySelectorAll("[data-f]").forEach(i => { const f = S.family.find(x => x.id === i.dataset.f); if (f && i.value.trim()) f.label = i.value.trim(); });
-  S.verseCache = {}; save(); toast("Settings saved");
+  S.settings.name = $("#s-name").value.trim();
+  S.settings.role = $("#s-role").value;
+  famCommit(); save(); toast("Settings saved"); rerender();
 }
 function exportData() {
   const blob = new Blob([JSON.stringify(S, null, 2)], { type: "application/json" });
