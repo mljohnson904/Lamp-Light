@@ -85,7 +85,7 @@ function universalGuide(b) {
         v: V("Colossians 3:16|COL.3.16"), r: "Who will you share this book with, and what will you tell them?" },
     ] };
 }
-const titleKey = t => (t || "").toLowerCase().replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+const titleKey = t => (t || "").toLowerCase().replace(/&/g, " and ").replace(/[’']/g, "").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
 const addedGuide = b => b && b.custom && typeof ADDED_GUIDES !== "undefined" ? ADDED_GUIDES[titleKey(b.title)] : null;
 const guideFor = id => GUIDES[id] || addedGuide(bookById[id]) || (bookById[id]?.custom ? universalGuide(bookById[id]) : null);
 const chapGuide = id => !!(guideFor(id) && guideFor(id).kind !== "themes");
