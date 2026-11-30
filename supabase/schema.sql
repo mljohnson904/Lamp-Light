@@ -43,3 +43,11 @@ create table if not exists public.guide_reports (
 alter table public.guide_reports enable row level security;
 drop policy if exists "signed-in users can report" on public.guide_reports;
 create policy "signed-in users can report" on public.guide_reports for insert to authenticated with check (user_id = auth.uid());
+
+-- 4) Table access for the app (needed when "Grant API access to new tables automatically" is off).
+--    Row Level Security above still limits each person to their own rows.
+grant usage on schema public to anon, authenticated, service_role;
+grant select, insert, update, delete on public.user_data to authenticated;
+grant select on public.book_guides to authenticated;
+grant insert on public.guide_reports to authenticated;
+grant all on public.user_data, public.book_guides, public.guide_reports to service_role;
