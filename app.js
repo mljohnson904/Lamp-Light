@@ -59,14 +59,24 @@ function defaults() {
     books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}, hidden: {}, custom: []
   };
 }
+// Books left off the shelves by default (each person can bring them back from Library → hidden books).
+// Applied once, so anything a person un-hides stays visible.
+const DEFAULT_HIDDEN = ["mars-venus", "flame-of-love", "protestant-ethic", "reformission-rev"];
+function applyDefaultHidden(d) {
+  d.hidden = d.hidden || {};
+  DEFAULT_HIDDEN.forEach(id => { d.hidden[id] = true; });
+  d.settings.hiddenDefaultsV1 = true;
+  return d;
+}
 let S = load();
 refreshBooks();
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  if (!d) return defaults();
+  if (!d) return applyDefaultHidden(defaults());
   d = Object.assign(defaults(), d);
   d.settings = Object.assign(defaults().settings, d.settings);
+  if (!d.settings.hiddenDefaultsV1) { applyDefaultHidden(d); localStorage.setItem(KEY, JSON.stringify(d)); }
   // Copies saved before the welcome screen existed belong to the original user: keep their ESV setup,
   // family, and planning-period schedule exactly as they were.
   if (!d.settings.onboarded) {
