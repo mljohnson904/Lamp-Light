@@ -853,5 +853,5 @@ function importData(file) {
 
 // ---------- start ----------
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js");
-render();
-if (Cloud.signedIn) Cloud.sync();
+if (/(^|&)(access_token|error_description)=/.test(location.hash.slice(1))) finishLinkSignIn();
+else { render(); if (Cloud.signedIn) Cloud.sync(); }

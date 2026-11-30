@@ -86,6 +86,22 @@ const Cloud = {
 };
 Cloud.load();
 
+// Signing in from the emailed link: Supabase sends the browser back with tokens after the #.
+async function finishLinkSignIn() {
+  const h = location.hash.slice(1);
+  if (!/(^|&)(access_token|error_description)=/.test(h)) return false;
+  const p = new URLSearchParams(h);
+  history.replaceState(null, "", location.pathname + location.search + "#settings");
+  if (p.get("error_description")) { render(); toast("Sign-in link problem: " + p.get("error_description")); return true; }
+  try {
+    const s = { access_token: p.get("access_token"), refresh_token: p.get("refresh_token"), expires_in: +p.get("expires_in") || 3600 };
+    const user = await (await fetch(CLOUD.url + "/auth/v1/user", { headers: { apikey: CLOUD.key, Authorization: "Bearer " + s.access_token } })).json();
+    Cloud.saveSession(Cloud.withExpiry(Object.assign(s, { user })));
+    toast("Signed in"); await Cloud.sync({ firstTime: true }); render();
+  } catch (e) { render(); toast("Couldn't finish signing in: " + e.message); }
+  return true;
+}
+
 function hasLocalContent(d = S) {
   return !!(d && (Object.keys(d.notes || {}).length || (d.prayers || []).length || Object.keys(d.books || {}).length || (d.custom || []).length));
 }
