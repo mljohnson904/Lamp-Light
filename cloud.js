@@ -83,6 +83,7 @@ const Cloud = {
       await this.api("/rest/v1/user_data", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
         body: JSON.stringify({ user_id: this.session.user.id, data: this.snapshot(), updated_at: now }) });
       this.markSynced(now); this.dirty = false; this.status = "ok";
+      setTimeout(() => this.requestGuides(), 0);
     } catch (e) { this.dirty = true; this.status = "error"; this.error = e.message; }
     this.paint();
   },
@@ -96,7 +97,7 @@ const Cloud = {
           headers: { Prefer: "resolution=ignore-duplicates,return=minimal" },
           body: JSON.stringify({ title_key: titleKey(c.title), title: c.title, author: c.author || "" }) });
         c.requested = true;
-      } catch { return; }
+      } catch (e) { console.warn("Guide request failed:", e.message); this.requestError = e.message; return; }
     }
     if (todo.length) save();
   },
