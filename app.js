@@ -38,6 +38,7 @@ const dayIndex = (d = new Date()) => Math.floor(new Date(d.getFullYear(), d.getM
 const nice = k => new Date(k + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 const todayVerse = () => VERSES[dayIndex() % VERSES.length];
 const todayAction = () => FAMILY_ACTIONS[dayIndex() % FAMILY_ACTIONS.length];
+const todaySaying = () => FAMILY_SAYINGS[dayIndex() % FAMILY_SAYINGS.length];
 const todayMidday = () => MIDDAY_PROMPTS[dayIndex() % MIDDAY_PROMPTS.length];
 const youversion = y => `https://www.bible.com/bible/59/${y}.ESV`;
 
@@ -136,7 +137,10 @@ function today() {
 
     <div class="card">
       <div class="label">Husband & dad · today</div>
-      <p style="margin:0 0 8px">${esc(todayAction())}</p>
+      <blockquote style="margin:0 0 12px;padding-left:12px;border-left:3px solid var(--gold-dim)">
+        <div class="verse" style="font-size:17px;margin:0 0 4px">${esc(todaySaying().text)}</div>
+        <div class="small muted">— ${esc(todaySaying().who)}</div></blockquote>
+      <p style="margin:0 0 8px"><b>Today's action:</b> ${esc(todayAction())}</p>
       <label class="check small"><input type="checkbox" id="n-family" ${n.family ? "checked" : ""} onchange="saveToday()"> Did it</label>
     </div>`;
   fillVerse($("#vtext"), v.ref);

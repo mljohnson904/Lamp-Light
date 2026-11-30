@@ -217,3 +217,18 @@ const MIDDAY_PROMPTS = [
   "Confess anything from this morning and receive God's grace.",
   "Ask God where you can serve someone before 4pm.",
 ];
+
+// "Words to live by" for the Husband & Dad card. Charlie Kirk lines are taken from
+// published reporting; paraphrases are marked as such. Rotates with Scripture.
+const FAMILY_SAYINGS = [
+  { text: "Get married and have kids. You won't regret it.", who: "Charlie Kirk, Instagram post on his daughter's birthday" },
+  { text: "Husbands, love your wives, as Christ loved the church and gave himself up for her.", who: "Ephesians 5:25" },
+  { text: "If you want to have a happy life, get married and have children.", who: "Charlie Kirk's most common message, per the Institute for Family Studies" },
+  { text: "Fathers, do not provoke your children to anger, but bring them up in the discipline and instruction of the Lord.", who: "Ephesians 6:4" },
+  { text: "Fatherhood is \"a source of immense joy and meaning and beauty.\"", who: "Charlie Kirk, December 2022" },
+  { text: "As for me and my house, we will serve the Lord.", who: "Joshua 24:15" },
+  { text: "My kids matter more than my following. (paraphrase)", who: "Charlie Kirk, days before his death, per Fox News" },
+  { text: "Behold, children are a heritage from the Lord, the fruit of the womb a reward.", who: "Psalm 127:3" },
+  { text: "Have more kids than you can afford.", who: "Charlie Kirk, as recalled by Erika Kirk" },
+  { text: "Healthy marriages are fertile soil to grow kids in Christian faith. (paraphrase)", who: "Charlie Kirk's argument, per Deseret News" },
+];
