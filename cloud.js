@@ -34,8 +34,16 @@ const Cloud = {
   // ---- email + password ----
   async signUp(email, password) {
     const s = await this.api("/auth/v1/signup", { method: "POST", body: JSON.stringify({ email, password }) }, false);
-    if (!s.access_token) throw new Error("Account created, but email confirmation is turned on in Supabase. Turn off 'Confirm email' to sign in right away.");
+    if (!s.access_token) return { needsConfirm: true };   // "Confirm email" is on: a code was emailed
     this.saveSession(this.withExpiry(s)); return s;
+  },
+  async confirmSignup(email, token) {
+    let s;
+    try { s = await this.api("/auth/v1/verify", { method: "POST", body: JSON.stringify({ type: "signup", email, token }) }, false); }
+    catch { s = await this.api("/auth/v1/verify", { method: "POST", body: JSON.stringify({ type: "email", email, token }) }, false); }
+    this.saveSession(this.withExpiry(s)); return s;
+  },
+  resendSignup(email) { return this.api("/auth/v1/resend", { method: "POST", body: JSON.stringify({ type: "signup", email }) }, false);
   },
   async signInPassword(email, password) {
     const s = await this.api("/auth/v1/token?grant_type=password", { method: "POST", body: JSON.stringify({ email, password }) }, false);
@@ -154,6 +162,25 @@ function syncLabel() {
 function signInSheet(after, mode = "signin") {
   const el = document.createElement("div"); el.className = "sheet";
   el.onclick = e => { if (e.target === el) el.remove(); };
+  const confirmStep = email => {
+    el.innerHTML = `<div><div class="grabber"></div><div class="eyebrow">Account</div>
+      <div class="title" style="font-size:26px;margin:6px 0 8px">Check your email</div>
+      <p class="text2 small" style="margin:0 0 14px">We sent a 6-digit code to <b>${esc(email)}</b>. Enter it to finish creating your account. Check spam if you don't see it.</p>
+      <div class="field"><label>Code</label><input id="cf-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456" style="font:600 24px var(--serif);letter-spacing:6px;text-align:center"></div>
+      <button class="primary block" id="cf-go">Confirm</button>
+      <button class="ghost block" id="cf-resend" style="margin-top:6px">Send a new code</button>
+      <p class="xs muted" id="cf-msg" style="min-height:18px;margin:10px 0 0"></p></div>`;
+    const q = s => el.querySelector(s), msg = t => q("#cf-msg").textContent = t;
+    setTimeout(() => q("#cf-code").focus(), 200);
+    q("#cf-resend").onclick = async () => { try { await Cloud.resendSignup(email); msg("New code sent."); } catch (e) { msg(e.message); } };
+    q("#cf-go").onclick = async () => {
+      const code = q("#cf-code").value.replace(/\D/g, "");
+      if (code.length < 6) return msg("Enter the code from your email.");
+      q("#cf-go").disabled = true; msg("Confirming…");
+      try { await Cloud.confirmSignup(email, code); el.remove(); toast("Account created"); await Cloud.sync({ firstTime: true }); if (after) after(); else rerender(); }
+      catch (e) { msg("That code didn't work: " + e.message); q("#cf-go").disabled = false; }
+    };
+  };
   const paint = () => {
     el.innerHTML = `<div><div class="grabber"></div>
     <div class="eyebrow">Account</div><div class="title" style="font-size:26px;margin:6px 0 8px">${{ signup: "Create your account", forgot: "Reset your password" }[mode] || "Sign in"}</div>
@@ -205,12 +232,16 @@ function signInSheet(after, mode = "signin") {
       } else if (!pass) return msg("Enter your password.");
       q("#si-go").disabled = true; msg(mode === "signup" ? "Creating your account…" : "Signing in…");
       try {
-        if (mode === "signup") await Cloud.signUp(email, pass); else await Cloud.signInPassword(email, pass);
+        if (mode === "signup") {
+          const r = await Cloud.signUp(email, pass);
+          if (r.needsConfirm) return confirmStep(email);
+        } else await Cloud.signInPassword(email, pass);
         el.remove(); toast(mode === "signup" ? "Account created" : "Signed in");
         await Cloud.sync({ firstTime: true });
         if (after) after(); else rerender();
       } catch (e) {
         const m = e.message || "";
+        if (/not confirmed/i.test(m)) { await Cloud.resendSignup(email).catch(() => {}); return confirmStep(email); }
         msg(/invalid login/i.test(m) ? "Email or password is incorrect." : /already registered/i.test(m) ? "That email already has an account. Switch to Sign in." : m);
         q("#si-go").disabled = false;
       }
