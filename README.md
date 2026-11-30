@@ -1,6 +1,6 @@
 # Lamp & Light
 
-A dark-mode Christian study app: a daily verse with matching books, daily reflection, a prayer list for your family, a daily family action, and a 92-book library with summaries, reflection questions, and chapter guides.
+A dark-mode Christian study app: a daily verse with matching books, daily reflection, a prayer list for your family, a daily family action, and a 88-book library with summaries, reflection questions, and chapter guides.
 
 New users get a short welcome screen to set their name, family, Bible translation (World English Bible or KJV free; ESV with your own key), and daily reminder times.
 

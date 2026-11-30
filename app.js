@@ -59,24 +59,14 @@ function defaults() {
     books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}, hidden: {}, custom: []
   };
 }
-// Books left off the shelves by default (each person can bring them back from Library → hidden books).
-// Applied once, so anything a person un-hides stays visible.
-const DEFAULT_HIDDEN = ["mars-venus", "flame-of-love", "protestant-ethic", "reformission-rev"];
-function applyDefaultHidden(d) {
-  d.hidden = d.hidden || {};
-  DEFAULT_HIDDEN.forEach(id => { d.hidden[id] = true; });
-  d.settings.hiddenDefaultsV1 = true;
-  return d;
-}
 let S = load();
 refreshBooks();
 function load() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  if (!d) return applyDefaultHidden(defaults());
+  if (!d) return defaults();
   d = Object.assign(defaults(), d);
   d.settings = Object.assign(defaults().settings, d.settings);
-  if (!d.settings.hiddenDefaultsV1) { applyDefaultHidden(d); localStorage.setItem(KEY, JSON.stringify(d)); }
   // Copies saved before the welcome screen existed belong to the original user: keep their ESV setup,
   // family, and planning-period schedule exactly as they were.
   if (!d.settings.onboarded) {
@@ -761,7 +751,7 @@ function welcome(_, el) {
       <p class="xs muted" style="margin:0 0 28px">Psalm 119:105</p>
       <div class="card flat" style="text-align:left">
         ${[["sun", "A verse every day", "with books from your library on the same theme"], ["pen", "Daily reflection", "two simple questions to start a journaling habit"],
-           ["pray", "A prayer list", "pray for your family by name and record answered prayers"], ["book", "A 92-book library", "summaries, reflection questions, and chapter guides"]].map(([i, t, d]) =>
+           ["pray", "A prayer list", "pray for your family by name and record answered prayers"], ["book", "A 88-book library", "summaries, reflection questions, and chapter guides"]].map(([i, t, d]) =>
           `<div class="row" style="flex-wrap:nowrap;align-items:flex-start;margin:8px 0"><span style="color:var(--gold);flex:none">${icon(i, 22, 1.9)}</span><div><b>${t}</b><div class="small muted">${d}</div></div></div>`).join("")}
       </div>
       <button class="primary block" style="margin-top:10px" onclick="wGo(1)">Get started</button>
