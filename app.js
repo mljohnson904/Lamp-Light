@@ -4,6 +4,47 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const bookById = Object.fromEntries(BOOKS.map(b => [b.id, b]));
 
+// ---------- icons ----------
+const I = {
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  pray: '<path d="M12 3v18M7 8h10"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  arrow: '<path d="M7 17 17 7M8 7h9v9"/>',
+  back: '<path d="m15 18-6-6 6-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8Z"/>',
+  flame: '<path d="M12 2c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8Z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  home: '<path d="m3 11 9-8 9 8"/><path d="M5 10v10h14V10"/>',
+  scroll: '<path d="M8 21h10a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2H6"/><path d="M6 3a2 2 0 0 0-2 2v2h4V5a2 2 0 0 0-2-2Z"/><path d="M8 7v12a2 2 0 0 1-4 0v-1"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  brief: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
+  rings: '<circle cx="9" cy="13" r="6"/><circle cx="15" cy="13" r="6"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9Z"/>',
+  download: '<path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/>',
+};
+const icon = (n, s = 22, w = 1.8) =>
+  `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
+
+// Each shelf gets its own cover colors and emblem.
+const SHELF_STYLE = [
+  { c: ["#5b2a2a", "#2a1414"], i: "shield" },  // History, the West & Islam
+  { c: ["#1f3b5c", "#0f1d2e"], i: "scroll" },  // Apologetics
+  { c: ["#5a4220", "#2b1f0e"], i: "user" },    // Biographies
+  { c: ["#283a2c", "#121c15"], i: "book" },    // Theology
+  { c: ["#4a2f57", "#21152a"], i: "flame" },   // Spiritual Growth
+  { c: ["#2d3d4f", "#141c26"], i: "home" },    // Manhood & Womanhood
+  { c: ["#3d3a2a", "#1c1a12"], i: "brief" },   // Business & Leadership
+  { c: ["#5c2f40", "#2a1520"], i: "rings" },   // Marriage & Relationships
+  { c: ["#6b5220", "#2e2208"], i: "star" },    // Charlie Kirk's Recommendations
+];
+
 function defaults() {
   return {
     settings: { esvKey: "", name: "Michael" },
@@ -13,11 +54,7 @@ function defaults() {
       { id: "s14", label: "My son (14)" },
       { id: "d9", label: "My daughter (9)" },
     ],
-    books: {},     // id -> {status:'want'|'reading'|'done', progress:'', pct:0, note:'', started, finished}
-    notes: {},     // 'YYYY-MM-DD' -> {stood:'', praying:'', midday:'', family:''}
-    prayers: [],   // {id, text, who, created, answered, answeredOn, answer}
-    prayedOn: {},  // 'YYYY-MM-DD' -> true (prayed through the list)
-    verseCache: {} // ref -> text
+    books: {}, notes: {}, prayers: [], prayedOn: {}, verseCache: {}
   };
 }
 let S = load();
@@ -27,8 +64,9 @@ function load() {
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 function toast(msg) {
-  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 1600);
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.innerHTML = `<i>${icon("check", 16, 2.4)}</i>${esc(msg)}`;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 1700);
 }
 
 // ---------- dates ----------
@@ -36,11 +74,19 @@ const pad = n => String(n).padStart(2, "0");
 const dkey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const dayIndex = (d = new Date()) => Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 const nice = k => new Date(k + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+const short = k => new Date(k + "T12:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
 const todayVerse = () => VERSES[dayIndex() % VERSES.length];
 const todayAction = () => FAMILY_ACTIONS[dayIndex() % FAMILY_ACTIONS.length];
 const todayFamilyVerse = () => FAMILY_VERSES[dayIndex() % FAMILY_VERSES.length];
 const todayMidday = () => MIDDAY_PROMPTS[dayIndex() % MIDDAY_PROMPTS.length];
 const youversion = y => `https://www.bible.com/bible/59/${y}.ESV`;
+const hasNote = k => { const n = S.notes[k]; return n && (n.stood || n.praying || n.midday); };
+function streak() {
+  let n = 0; const d = new Date();
+  if (!(hasNote(dkey(d)) || S.prayedOn[dkey(d)])) d.setDate(d.getDate() - 1); // today not done yet doesn't break it
+  while (hasNote(dkey(d)) || S.prayedOn[dkey(d)]) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
 
 // ---------- ESV text ----------
 const esvKey = () => S.settings.esvKey || (typeof DEFAULT_ESV_KEY !== "undefined" ? DEFAULT_ESV_KEY : "");
@@ -59,133 +105,178 @@ async function esvText(ref) {
   return text;
 }
 async function fillVerse(el, ref) {
+  if (!el) return;
   try {
     const t = await esvText(ref);
-    el.innerHTML = t ? esc(t)
-      : `<span class="muted small">Add your free ESV key in Settings (⚙︎) to show the verse text here.</span>`;
+    el.innerHTML = t ? esc(t) : `<span class="muted small">Add an ESV key in Settings to show the verse here.</span>`;
   } catch {
-    el.innerHTML = `<span class="muted small">Couldn't load the verse right now. Tap "Open in YouVersion."</span>`;
+    el.innerHTML = `<span class="muted small">Couldn't load the verse right now. Tap the reference to read it in YouVersion.</span>`;
   }
 }
 
 // ---------- routing ----------
+const TABS = [["today", "Today", "sun"], ["notes", "Notes", "pen"], ["prayer", "Prayer", "pray"], ["books", "Library", "book"]];
 const views = { today, notes, prayer, books, settings };
 function go(v) { location.hash = v; }
 function render() {
-  const [v, arg] = location.hash.slice(1).split("/");
+  const [v, arg] = decodeURIComponent(location.hash.slice(1)).split("/");
   const view = views[v] ? v : "today";
-  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === view));
-  $("#app").innerHTML = "";
-  views[view](arg);
+  $("#nav").innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}" class="${k === view ? "on" : ""}">${icon(i, 22, k === view ? 2.1 : 1.8)}${l}</a>`).join("");
+  const m = $("#app"); m.innerHTML = `<div class="view"></div>`;
+  views[view](arg, m.firstChild);
   window.scrollTo(0, 0);
 }
+function rerender() { const y = scrollY; render(); scrollTo(0, y); }
 addEventListener("hashchange", render);
 
+// ---------- shared pieces ----------
+const ring = (pct, size = 96, label = "") => {
+  const r = size / 2 - 7, c = 2 * Math.PI * r;
+  return `<div class="ring" style="width:${size}px;height:${size}px">
+    <svg width="${size}" height="${size}"><defs><linearGradient id="rg" x1="0" x2="1"><stop offset="0" stop-color="#a8843c"/><stop offset="1" stop-color="#f3d99a"/></linearGradient></defs>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="rgba(255,255,255,.07)" stroke-width="8" fill="none"/>
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" stroke="url(#rg)" stroke-width="8" fill="none" stroke-linecap="round"
+        stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - pct / 100)}"/></svg>
+    <div class="n"><div><b>${Math.round(pct)}%</b><br><span>${label}</span></div></div></div>`;
+};
+function coverHTML(b, cls = "") {
+  const st = SHELF_STYLE[b.shelves.find(i => i !== 8) ?? 8] || SHELF_STYLE[0];
+  const s = S.books[b.id] || {};
+  return `<div class="cover ${cls}" style="background:linear-gradient(160deg,${st.c[0]},${st.c[1]})">
+    <div class="ic" style="color:rgba(255,255,255,.8)">${icon(st.i, 16, 1.6)}</div>
+    <div><div class="ct">${esc(b.title)}</div><div class="rule"></div><div class="ca">${esc(b.author)}</div></div>
+    ${s.status === "done" ? `<div class="badge">${icon("check", 13, 3)}</div>` : ""}
+    ${s.status === "reading" ? `<div class="prog"><i style="width:${s.pct || 4}%"></i></div>` : ""}
+  </div>`;
+}
+const bookTile = b => `<div class="bk" onclick="openBook('${b.id}')">${coverHTML(b)}
+  <div class="bt">${esc(b.title)}</div><div class="ba">${esc(b.author)}</div></div>`;
+const contCard = b => { const s = S.books[b.id] || {};
+  return `<div class="cont" onclick="openBook('${b.id}')">${coverHTML(b)}<div class="grow">
+    <div class="h3 ellipsis" style="font-size:16px">${esc(b.title)}</div><div class="xs muted ellipsis">${esc(b.author)}</div>
+    <div class="spread xs" style="margin:10px 0 6px"><span class="text2">${esc(s.progress || "In progress")}</span><span class="muted">${s.pct || 0}%</span></div>
+    <div class="bar"><i style="width:${s.pct || 2}%"></i></div></div></div>`; };
+
 // ---------- TODAY ----------
-function today() {
+function today(_, el) {
   const v = todayVerse(), k = dkey(), n = S.notes[k] || {};
-  const hour = new Date().getHours();
-  const greet = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const h = new Date().getHours();
+  const greet = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   const reading = BOOKS.filter(b => S.books[b.id]?.status === "reading");
   const matched = v.books.map(id => bookById[id]).filter(Boolean);
-  const open = S.prayers.filter(p => !p.answered);
+  const open = S.prayers.filter(p => !p.answered).length;
+  const answered = S.prayers.filter(p => p.answered).length;
   const prayed = S.prayedOn[k];
+  const finished = BOOKS.filter(b => S.books[b.id]?.status === "done").length;
+  const fv = todayFamilyVerse();
 
-  $("#app").innerHTML = `
-    <p class="muted" style="margin:0 0 12px">${greet}, ${esc(S.settings.name)} · ${nice(k)}</p>
+  el.innerHTML = `
+    <div class="eyebrow">${nice(k)}</div>
+    <h1 class="title">${greet}, ${esc(S.settings.name)}</h1>
+    <p class="subtitle">"Your word is a lamp to my feet and a light to my path." <span class="muted">Psalm 119:105</span></p>
 
-    <div class="card">
-      <div class="label">Verse of the day · ${esc(v.theme)}</div>
-      <div class="verse" id="vtext"><span class="muted small">Loading…</span></div>
-      <div class="spread"><span class="ref">${esc(v.ref)} (ESV)</span>
-        <a class="small" href="${youversion(v.y)}" target="_blank" rel="noopener">Open in YouVersion ↗</a></div>
+    <div class="card hero">
+      <div class="qmark">“</div>
+      <div class="spread"><span class="eyebrow">Verse of the day</span><span class="chip gold">${esc(v.theme)}</span></div>
+      <div class="scripture" id="vtext"><span class="muted small">Loading…</span></div>
+      <div class="refrow"><span class="ref">${esc(v.ref)} · ESV</span>
+        <a class="chip" href="${youversion(v.y)}" target="_blank" rel="noopener">YouVersion ${icon("arrow", 13, 2)}</a></div>
     </div>
 
-    <div class="card">
-      <div class="label">Matching reading</div>
-      <p class="small muted" style="margin:0 0 6px">Books on your shelf about ${esc(v.theme.toLowerCase())}:</p>
-      ${matched.map(b => bookRow(b)).join("")}
+    <div class="stats">
+      <div class="stat"><b>${streak()}</b><span>day streak</span></div>
+      <div class="stat"><b>${answered}</b><span>prayers answered</span></div>
+      <div class="stat"><b>${finished}</b><span>books finished</span></div>
     </div>
 
-    ${reading.length ? `<div class="card"><div class="label">Currently reading</div>
-      ${reading.map(b => bookRow(b)).join("")}</div>` : ""}
+    <div class="sec"><h2>Read alongside</h2><span class="meta">${esc(v.theme)}</span></div>
+    <div class="shelf-row">${matched.map(bookTile).join("")}</div>
 
+    ${reading.length ? `<div class="sec"><h2>Continue reading</h2><a class="meta" href="#books">Library</a></div>
+      <div class="shelf-row">${reading.map(contCard).join("")}</div>` : ""}
+
+    <div class="sec"><h2>Today's reflection</h2>${n.stood || n.praying ? `<span class="chip green">${icon("check", 13, 2.6)} Saved</span>` : ""}</div>
     <div class="card">
-      <div class="label">Today's note</div>
-      <div class="field"><label>What stood out to me?</label>
+      <div class="field" style="margin-top:0"><label>What stood out to me?</label>
         <textarea id="n-stood" placeholder="From your Gospel reading or a book…">${esc(n.stood)}</textarea></div>
       <div class="field"><label>What am I praying about?</label>
-        <textarea id="n-praying">${esc(n.praying)}</textarea></div>
-      <div class="row"><button class="gold" onclick="saveToday()">Save note</button>
-        <span class="small muted" id="n-saved">${n.stood || n.praying ? "Saved ✓" : ""}</span></div>
+        <textarea id="n-praying" placeholder="Bring it to the Lord…">${esc(n.praying)}</textarea></div>
+      <button class="primary block" onclick="saveToday()">Save reflection</button>
     </div>
 
-    <div class="card">
-      <div class="label">Planning-period pause</div>
-      <p style="margin:0 0 8px">${esc(todayMidday())}</p>
-      <textarea id="n-midday" placeholder="Optional: a line about it" style="min-height:56px">${esc(n.midday)}</textarea>
-      <button class="link" onclick="saveToday()">Save</button>
+    <div class="card flat">
+      <div class="spread"><span class="eyebrow">Midday</span><span class="xs muted">10:20 – 11:51</span></div>
+      <div class="h3" style="margin:4px 0 4px">Planning-period pause</div>
+      <p class="text2" style="margin:0 0 12px">${esc(todayMidday())}</p>
+      <textarea id="n-midday" placeholder="Optional: a line about it" style="min-height:58px">${esc(n.midday)}</textarea>
+      <button class="ghost" onclick="saveToday()">Save</button>
     </div>
 
-    <div class="card">
-      <div class="spread"><div class="label" style="margin:0">Pray through your list</div>
-        ${prayed ? `<span class="pill done">Prayed today ✓</span>` : ""}</div>
-      <p class="small muted" style="margin:6px 0 10px">${open.length} open request${open.length === 1 ? "" : "s"}, plus your family by name.</p>
-      <div class="row"><a class="btn" href="#prayer">Open prayer list</a>
-        ${prayed ? "" : `<button onclick="markPrayed()">I prayed today</button>`}</div>
+    <div class="card flat">
+      <div class="spread"><div><div class="h3">Pray through your list</div>
+        <div class="small muted">${open} open request${open === 1 ? "" : "s"} · your family by name</div></div>
+        ${prayed ? `<span class="chip green">${icon("check", 13, 2.6)} Prayed</span>` : ""}</div>
+      <div class="row" style="margin-top:14px"><a class="btn" href="#prayer" style="flex:1">Open list</a>
+        ${prayed ? "" : `<button class="primary" style="flex:1" onclick="markPrayed()">I prayed today</button>`}</div>
     </div>
 
+    <div class="sec"><h2>Husband &amp; father</h2><span class="meta">Today</span></div>
     <div class="card">
-      <div class="label">Husband & dad · today</div>
-      <blockquote style="margin:0 0 12px;padding-left:12px;border-left:3px solid var(--gold-dim)">
-        <div class="verse" id="fvtext" style="font-size:17px;margin:0 0 4px"><span class="muted small">Loading…</span></div>
-        <div class="small muted">— <a href="${youversion(todayFamilyVerse().y)}" target="_blank" rel="noopener">${esc(todayFamilyVerse().ref)} (ESV)</a></div></blockquote>
-      <p style="margin:0 0 8px"><b>Today's action:</b> ${esc(todayAction())}</p>
-      <label class="check small"><input type="checkbox" id="n-family" ${n.family ? "checked" : ""} onchange="saveToday()"> Did it</label>
+      <div class="scripture sm" id="fvtext"><span class="muted small">Loading…</span></div>
+      <a class="ref" href="${youversion(fv.y)}" target="_blank" rel="noopener">${esc(fv.ref)} · ESV</a>
+      <hr>
+      <div class="eyebrow" style="margin-bottom:6px">Today's action</div>
+      <p style="margin:0 0 14px;font-size:16.5px">${esc(todayAction())}</p>
+      <div class="check" onclick="toggleFamily()"><span class="box ${n.family ? "on" : ""}">${icon("check", 16, 3)}</span>
+        <span class="${n.family ? "text2" : ""}">${n.family ? "Done. Well done, Dad." : "Mark as done"}</span></div>
     </div>`;
   fillVerse($("#vtext"), v.ref);
-  fillVerse($("#fvtext"), todayFamilyVerse().ref);
+  fillVerse($("#fvtext"), fv.ref);
 }
 function saveToday() {
   const k = dkey();
   S.notes[k] = Object.assign(S.notes[k] || {}, {
     stood: $("#n-stood").value.trim(), praying: $("#n-praying").value.trim(),
-    midday: $("#n-midday").value.trim(), family: $("#n-family").checked,
-    verse: todayVerse().ref
+    midday: $("#n-midday").value.trim(), verse: todayVerse().ref
   });
-  save(); $("#n-saved").textContent = "Saved ✓"; toast("Saved");
+  save(); toast("Reflection saved"); rerender();
 }
-function markPrayed() { S.prayedOn[dkey()] = true; save(); toast("Praise God"); render(); }
+function toggleFamily() {
+  const k = dkey(); S.notes[k] = S.notes[k] || {};
+  ["stood", "praying", "midday"].forEach(f => { const e = $("#n-" + f); if (e) S.notes[k][f] = e.value.trim(); });
+  S.notes[k].family = !S.notes[k].family; save(); rerender();
+}
+function markPrayed() { S.prayedOn[dkey()] = true; save(); toast("Praise God"); rerender(); }
 
 // ---------- NOTES ----------
-function notes(arg) {
-  if (arg) return noteEditor(arg);
-  const keys = Object.keys(S.notes).filter(k => { const n = S.notes[k]; return n.stood || n.praying || n.midday; })
-    .sort().reverse();
-  $("#app").innerHTML = `
-    <h2>Daily notes</h2>
-    <div class="row" style="margin-bottom:14px"><a class="btn gold" href="#notes/${dkey()}">Write today's note</a></div>
-    ${keys.length ? `<div class="card list">${keys.map(k => {
-      const n = S.notes[k];
-      return `<div class="item" onclick="go('notes/${k}')" style="cursor:pointer">
-        <div class="spread"><b>${nice(k)}</b>${n.verse ? `<span class="small muted">${esc(n.verse)}</span>` : ""}</div>
-        ${n.stood ? `<div class="small"><span class="muted">Stood out:</span> ${esc(n.stood)}</div>` : ""}
-        ${n.praying ? `<div class="small"><span class="muted">Praying:</span> ${esc(n.praying)}</div>` : ""}
-        ${n.midday ? `<div class="small"><span class="muted">Midday:</span> ${esc(n.midday)}</div>` : ""}
-      </div>`;}).join("")}</div>`
-    : `<div class="card muted">No notes yet. Two lines after your morning reading is all it takes.</div>`}`;
+function notes(arg, el) {
+  if (arg) return noteEditor(arg, el);
+  const keys = Object.keys(S.notes).filter(hasNote).sort().reverse();
+  el.innerHTML = `
+    <div class="eyebrow">Journal</div><h1 class="title">Daily notes</h1>
+    <p class="subtitle">${keys.length} reflection${keys.length === 1 ? "" : "s"} · ${streak()}-day streak</p>
+    <a class="btn primary block" href="#notes/${dkey()}" style="margin-bottom:22px">${icon("pen", 18, 2)} Write today's note</a>
+    ${keys.length ? `<div class="tl">${keys.map(k => { const n = S.notes[k];
+      return `<div class="card flat" style="cursor:pointer" onclick="go('notes/${k}')"><span class="dot"></span>
+        <div class="spread"><b class="h3" style="font-size:17px">${nice(k)}</b>${n.verse ? `<span class="xs muted">${esc(n.verse)}</span>` : ""}</div>
+        ${n.stood ? `<p class="text2" style="margin:8px 0 0"><span class="eyebrow" style="font-size:10px">Stood out</span><br>${esc(n.stood)}</p>` : ""}
+        ${n.praying ? `<p class="text2" style="margin:8px 0 0"><span class="eyebrow" style="font-size:10px">Praying</span><br>${esc(n.praying)}</p>` : ""}
+        ${n.midday ? `<p class="text2" style="margin:8px 0 0"><span class="eyebrow" style="font-size:10px">Midday</span><br>${esc(n.midday)}</p>` : ""}
+      </div>`; }).join("")}</div>`
+    : `<div class="card flat empty">${icon("pen", 34, 1.5)}Two lines after your morning reading is all it takes.</div>`}`;
 }
-function noteEditor(k) {
+function noteEditor(k, el) {
   const n = S.notes[k] || {};
-  $("#app").innerHTML = `
-    <button class="link" onclick="go('notes')">‹ All notes</button>
-    <h2>${nice(k)}</h2>
+  el.innerHTML = `
+    <button class="ghost" onclick="go('notes')">${icon("back", 18, 2.2)} All notes</button>
+    <div class="eyebrow" style="margin-top:6px">Reflection</div><h1 class="title">${nice(k)}</h1>
+    ${n.verse ? `<p class="subtitle">${esc(n.verse)}</p>` : `<div style="height:16px"></div>`}
     <div class="card">
-      <div class="field"><label>What stood out to me?</label><textarea id="e-stood">${esc(n.stood)}</textarea></div>
+      <div class="field" style="margin-top:0"><label>What stood out to me?</label><textarea id="e-stood">${esc(n.stood)}</textarea></div>
       <div class="field"><label>What am I praying about?</label><textarea id="e-praying">${esc(n.praying)}</textarea></div>
-      <div class="field"><label>Midday reflection</label><textarea id="e-midday" style="min-height:56px">${esc(n.midday)}</textarea></div>
-      <div class="row"><button class="gold" onclick="saveNote('${k}')">Save</button>
-        <button onclick="if(confirm('Delete this note?')){delete S.notes['${k}'];save();go('notes')}">Delete</button></div>
+      <div class="field"><label>Midday reflection</label><textarea id="e-midday" style="min-height:58px">${esc(n.midday)}</textarea></div>
+      <button class="primary block" onclick="saveNote('${k}')">Save</button>
+      <button class="ghost block" style="color:var(--rose);margin-top:6px" onclick="if(confirm('Delete this note?')){delete S.notes['${k}'];save();go('notes')}">Delete note</button>
     </div>`;
 }
 function saveNote(k) {
@@ -198,97 +289,115 @@ function saveNote(k) {
 
 // ---------- PRAYER ----------
 let prayerTab = "open";
-function prayer() {
+const AV = ["linear-gradient(145deg,#f3d99a,#c99a45)", "linear-gradient(145deg,#f0b8c8,#c9708c)", "linear-gradient(145deg,#a9c8f0,#5d85c4)", "linear-gradient(145deg,#c8b4f0,#8a6cc9)"];
+const initials = s => s.replace(/\(.*?\)/g, "").replace(/^my\s+/i, "").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+function prayer(_, el) {
   const who = id => S.family.find(f => f.id === id)?.label || "";
+  const openN = S.prayers.filter(p => !p.answered).length, ansN = S.prayers.length - openN;
   const list = S.prayers.filter(p => prayerTab === "open" ? !p.answered : p.answered)
     .sort((a, b) => (b.answeredOn || b.created).localeCompare(a.answeredOn || a.created));
-  $("#app").innerHTML = `
-    <h2>Prayer</h2>
-    <div class="card">
-      <div class="label">My family</div>
-      <p class="small muted" style="margin:0 0 6px">Pray for each by name. Tap a name to add a specific request.</p>
-      ${S.family.map(f => `<div class="book" onclick="addPrayer('${f.id}')"><span>${esc(f.label)}</span><span class="muted">＋</span></div>`).join("")}
-    </div>
-    <div class="card">
+  el.innerHTML = `
+    <div class="eyebrow">Pray without ceasing</div><h1 class="title">Prayer</h1>
+    <p class="subtitle">1 Thessalonians 5:17</p>
+
+    <div class="sec" style="margin-top:0"><h2>My family</h2><span class="meta">Tap to add a request</span></div>
+    <div class="card flat list">${S.family.map((f, i) => {
+      const c = S.prayers.filter(p => p.who === f.id && !p.answered).length;
+      return `<div class="li" style="cursor:pointer" onclick="addPrayer('${f.id}')">
+        <div class="avatar" style="background:${AV[i % 4]}">${esc(initials(f.label) || "♥")}</div>
+        <div class="grow"><div style="font-weight:600">${esc(f.label)}</div><div class="xs muted">${c ? c + " open request" + (c > 1 ? "s" : "") : "Pray for " + ({ wife: "her", s14: "him" }[f.id] || (/son/i.test(f.label) ? "him" : "her")) + " by name today"}</div></div>
+        <span class="muted">${icon("plus", 18, 2)}</span></div>`; }).join("")}</div>
+
+    <div class="card" id="newp">
       <div class="field" style="margin-top:0"><label>New request</label>
-        <textarea id="p-text" style="min-height:56px" placeholder="Who or what are you praying for?"></textarea></div>
-      <div class="row"><select id="p-who" style="width:auto;flex:1">
-          <option value="">Not family-specific</option>
+        <textarea id="p-text" style="min-height:62px" placeholder="Who or what are you praying for?"></textarea></div>
+      <div class="row"><select id="p-who" style="flex:1;width:auto">
+          <option value="">General</option>
           ${S.family.map(f => `<option value="${f.id}">${esc(f.label)}</option>`).join("")}
-        </select><button class="gold" onclick="savePrayer()">Add</button></div>
+        </select><button class="primary" onclick="savePrayer()">${icon("plus", 16, 2.4)} Add</button></div>
     </div>
-    <div class="tabs">
-      <button class="${prayerTab === "open" ? "on" : ""}" onclick="prayerTab='open';render()">Praying (${S.prayers.filter(p => !p.answered).length})</button>
-      <button class="${prayerTab === "answered" ? "on" : ""}" onclick="prayerTab='answered';render()">Answered (${S.prayers.filter(p => p.answered).length})</button>
+
+    <div class="seg" style="margin:22px 0 14px">
+      <button class="${prayerTab === "open" ? "on" : ""}" onclick="prayerTab='open';rerender()">Praying · ${openN}</button>
+      <button class="${prayerTab === "answered" ? "on" : ""}" onclick="prayerTab='answered';rerender()">Answered · ${ansN}</button>
     </div>
-    <div class="card list">${list.length ? list.map(p => `
-      <div class="item ${p.answered ? "answered" : ""}">
-        <div class="check"><input type="checkbox" ${p.answered ? "checked" : ""} onchange="toggleAnswered('${p.id}')">
-          <div style="flex:1"><div class="txt">${esc(p.text)}</div>
-            <div class="small muted">${who(p.who) ? esc(who(p.who)) + " · " : ""}since ${nice(p.created.slice(0, 10))}
-              ${p.answered ? `<br><span style="color:var(--green)">Answered ${nice(p.answeredOn.slice(0, 10))}</span>${p.answer ? ": " + esc(p.answer) : ""}` : ""}</div>
-          </div>
-          <button class="link small" onclick="delPrayer('${p.id}')" aria-label="Delete">✕</button></div>
-      </div>`).join("") : `<div class="muted">${prayerTab === "open" ? "Nothing here yet. Add your first request above." : "Answered prayers will show up here."}</div>`}
+    <div class="card flat list">${list.length ? list.map(p => `
+      <div class="li" style="align-items:flex-start">
+        <span class="box ${p.answered ? "on" : ""}" style="cursor:pointer;margin-top:2px" onclick="toggleAnswered('${p.id}')">${icon("check", 16, 3)}</span>
+        <div class="grow"><div class="${p.answered ? "done-txt" : ""}">${esc(p.text)}</div>
+          <div class="xs muted" style="margin-top:3px">${who(p.who) ? esc(who(p.who)) + " · " : ""}since ${short(p.created.slice(0, 10))}</div>
+          ${p.answered ? `<div class="chip green" style="margin-top:8px">${icon("star", 12, 2)} Answered ${short(p.answeredOn.slice(0, 10))}</div>${p.answer ? `<div class="small text2" style="margin-top:6px">${esc(p.answer)}</div>` : ""}` : ""}
+        </div>
+        <button class="ghost" style="color:var(--muted);padding:2px" onclick="delPrayer('${p.id}')" aria-label="Delete">${icon("x", 16, 2)}</button>
+      </div>`).join("") : `<div class="empty">${icon(prayerTab === "open" ? "pray" : "star", 30, 1.5)}${prayerTab === "open" ? "Add your first request above." : "Answered prayers will be recorded here."}</div>`}
     </div>
-    ${prayerTab === "open" && !S.prayedOn[dkey()] ? `<button class="gold" style="width:100%" onclick="markPrayed()">I prayed through my list today</button>` : ""}`;
+    ${prayerTab === "open" && !S.prayedOn[dkey()] ? `<button class="primary block" onclick="markPrayed()">I prayed through my list today</button>` : ""}`;
 }
-function addPrayer(fid) { $("#p-who").value = fid; $("#p-text").focus(); }
+function addPrayer(fid) { $("#p-who").value = fid; $("#newp").scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#p-text").focus(), 300); }
 function savePrayer() {
-  const text = $("#p-text").value.trim(); if (!text) return;
+  const text = $("#p-text").value.trim(); if (!text) return $("#p-text").focus();
   S.prayers.push({ id: Date.now().toString(36), text, who: $("#p-who").value, created: new Date().toISOString(), answered: false });
-  save(); toast("Added"); render();
+  save(); toast("Request added"); rerender();
 }
 function toggleAnswered(id) {
   const p = S.prayers.find(x => x.id === id);
   if (!p.answered) {
     const how = prompt("Praise God! How was it answered? (optional)");
-    if (how === null) return render();
+    if (how === null) return;
     Object.assign(p, { answered: true, answeredOn: new Date().toISOString(), answer: how.trim() });
+    toast("Marked answered");
   } else Object.assign(p, { answered: false, answeredOn: null, answer: "" });
-  save(); render();
+  save(); rerender();
 }
-function delPrayer(id) { if (confirm("Delete this request?")) { S.prayers = S.prayers.filter(p => p.id !== id); save(); render(); } }
+function delPrayer(id) { if (confirm("Delete this request?")) { S.prayers = S.prayers.filter(p => p.id !== id); save(); rerender(); } }
 
-// ---------- BOOKS ----------
+// ---------- LIBRARY ----------
 let bookFilter = "all", bookQuery = "";
-function statusPill(b) {
-  const s = S.books[b.id];
-  if (s?.status === "reading") return `<span class="pill reading">${s.pct ? s.pct + "%" : "Reading"}</span>`;
-  if (s?.status === "done") return `<span class="pill done">Finished</span>`;
-  return "";
-}
-function bookRow(b) {
-  return `<div class="book" onclick="openBook('${b.id}')"><div><div class="t">${esc(b.title)}</div>
-    <div class="a">${esc(b.author)}${b.kirkTopic ? " · " + esc(b.kirkTopic) : ""}</div></div>${statusPill(b)}</div>`;
-}
-function books() {
-  const st = id => S.books[id]?.status || "want";
-  const counts = { reading: BOOKS.filter(b => st(b.id) === "reading").length, done: BOOKS.filter(b => st(b.id) === "done").length };
-  const q = bookQuery.toLowerCase();
-  const match = b => (bookFilter === "all" || st(b.id) === bookFilter) &&
-    (!q || (b.title + " " + b.author).toLowerCase().includes(q));
-  $("#app").innerHTML = `
-    <h2>Bookshelf</h2>
-    <div class="card"><div class="spread"><span>${counts.done} of ${BOOKS.length} finished</span>
-      <span class="muted small">${counts.reading} in progress</span></div>
-      <div class="bar"><div style="width:${(counts.done / BOOKS.length * 100).toFixed(1)}%"></div></div></div>
-    <input id="bq" placeholder="Search title or author" value="${esc(bookQuery)}" style="margin-bottom:10px">
-    <div class="tabs">${[["all", "All"], ["reading", "Reading"], ["want", "Not started"], ["done", "Finished"]].map(([k, l]) =>
-      `<button class="${bookFilter === k ? "on" : ""}" onclick="bookFilter='${k}';render()">${l}</button>`).join("")}</div>
+const st = id => S.books[id]?.status || "want";
+function books(arg, el) {
+  if (arg !== undefined && arg !== "") return shelfPage(+arg, el);
+  const done = BOOKS.filter(b => st(b.id) === "done").length, reading = BOOKS.filter(b => st(b.id) === "reading");
+  el.innerHTML = `
+    <div class="eyebrow">${BOOKS.length} books · ${SHELVES.length} shelves</div><h1 class="title">Library</h1>
+    <p class="subtitle">Pastor Martin Sedra's recommendations and Charlie Kirk's reading list.</p>
+    <div class="card ringwrap">${ring(done / BOOKS.length * 100, 96, "finished")}
+      <div class="grow"><div class="h3">${done} of ${BOOKS.length} read</div>
+        <div class="small muted" style="margin:2px 0 12px">${reading.length} in progress · ${BOOKS.length - done - reading.length} to go</div>
+        <div class="row">${reading.length ? `<span class="chip gold">${icon("book", 13, 2)} ${reading.length} reading</span>` : `<span class="chip">Tap a book to start</span>`}</div></div></div>
+    <div class="search">${icon("search", 18, 2)}<input id="bq" placeholder="Search titles or authors" value="${esc(bookQuery)}" autocomplete="off"></div>
+    <div class="seg">${[["all", "All"], ["reading", "Reading"], ["want", "To read"], ["done", "Finished"]].map(([k, l]) =>
+      `<button class="${bookFilter === k ? "on" : ""}" onclick="bookFilter='${k}';rerender()">${l}</button>`).join("")}</div>
     <div id="shelves"></div>`;
   const draw = () => {
-    $("#shelves").innerHTML = SHELVES.map((name, i) => {
-      const list = BOOKS.filter(b => b.shelves.includes(i) && match(b));
-      if (!list.length) return "";
-      const done = BOOKS.filter(b => b.shelves.includes(i) && st(b.id) === "done").length;
-      const total = BOOKS.filter(b => b.shelves.includes(i)).length;
-      return `<details class="shelf" ${q || bookFilter !== "all" ? "open" : ""}><summary><span>${esc(name)}</span>
-        <span class="muted small">${done}/${total}</span></summary>${list.map(bookRow).join("")}</details>`;
-    }).join("") || `<div class="card muted">No books match.</div>`;
+    const q = bookQuery.toLowerCase().trim();
+    const out = $("#shelves");
+    if (q || bookFilter !== "all") {
+      const list = BOOKS.filter(b => (bookFilter === "all" || st(b.id) === bookFilter) && (!q || (b.title + " " + b.author).toLowerCase().includes(q)));
+      out.innerHTML = list.length ? `<div class="sec"><h2>${q ? "Results" : { reading: "Reading", want: "To read", done: "Finished" }[bookFilter]}</h2><span class="meta">${list.length}</span></div>
+        <div class="grid">${list.map(bookTile).join("")}</div>`
+        : `<div class="card flat empty" style="margin-top:18px">${icon("search", 30, 1.5)}No books match.</div>`;
+      return;
+    }
+    out.innerHTML = (reading.length ? `<div class="sec"><h2>Continue reading</h2><span class="meta">${reading.length}</span></div>
+        <div class="shelf-row">${reading.map(contCard).join("")}</div>` : "") +
+      SHELVES.map((name, i) => {
+        const list = BOOKS.filter(b => b.shelves.includes(i));
+        const d = list.filter(b => st(b.id) === "done").length;
+        const ss = SHELF_STYLE[i];
+        return `<div class="sec"><h2 style="display:flex;align-items:center;gap:8px"><span style="color:var(--gold)">${icon(ss.i, 18, 2)}</span>${esc(name)}</h2>
+          <a class="meta" href="#books/${i}">${d}/${list.length} · See all</a></div>
+          <div class="shelf-row">${list.map(bookTile).join("")}</div>`;
+      }).join("");
   };
   draw();
-  $("#bq").addEventListener("input", e => { bookQuery = e.target.value; const was = bookFilter; draw(); });
+  $("#bq").addEventListener("input", e => { bookQuery = e.target.value; draw(); });
+}
+function shelfPage(i, el) {
+  const list = BOOKS.filter(b => b.shelves.includes(i)), d = list.filter(b => st(b.id) === "done").length;
+  el.innerHTML = `<button class="ghost" onclick="go('books')">${icon("back", 18, 2.2)} Library</button>
+    <div class="eyebrow" style="margin-top:6px">Shelf</div><h1 class="title">${esc(SHELVES[i])}</h1>
+    <p class="subtitle">${d} of ${list.length} finished</p>
+    <div class="grid">${list.map(bookTile).join("")}</div>`;
 }
 function openBook(id) {
   const b = bookById[id], s = S.books[id] || { status: "want", progress: "", pct: 0, note: "" };
@@ -296,62 +405,61 @@ function openBook(id) {
   const el = document.createElement("div"); el.className = "sheet";
   el.onclick = e => { if (e.target === el) el.remove(); };
   el.innerHTML = `<div>
-    <div class="spread"><div class="label" style="margin:0">${b.shelves.map(i => esc(SHELVES[i])).join(" · ")}</div>
-      <button class="link" onclick="this.closest('.sheet').remove()">Done</button></div>
-    <h2 style="margin:8px 0 2px">${esc(b.title)}</h2><p class="muted" style="margin:0 0 12px">${esc(b.author)}</p>
-    <div class="tabs">${[["want", "Not started"], ["reading", "Reading"], ["done", "Finished"]].map(([k, l]) =>
+    <div class="grabber"></div>
+    <div style="display:flex;gap:18px;align-items:flex-end;margin-bottom:18px">${coverHTML(b, "lg")}
+      <div class="grow"><div class="eyebrow" style="font-size:10px">${b.shelves.map(i => esc(SHELVES[i])).join(" · ")}</div>
+        <div class="title" style="font-size:24px;margin:6px 0 4px">${esc(b.title)}</div>
+        <div class="text2 small">${esc(b.author)}</div></div></div>
+    <div class="seg">${[["want", "To read"], ["reading", "Reading"], ["done", "Finished"]].map(([k, l]) =>
       `<button class="${s.status === k ? "on" : ""}" data-s="${k}">${l}</button>`).join("")}</div>
-    <div class="field"><label>Where I am (chapter or page)</label><input id="b-prog" value="${esc(s.progress)}" placeholder="e.g. Ch. 4 or p. 112"></div>
-    <div class="field"><label>Percent done: <span id="b-pctv">${s.pct || 0}</span>%</label>
-      <input id="b-pct" type="range" min="0" max="100" step="5" value="${s.pct || 0}" style="padding:0"></div>
-    <div class="field"><label>My notes on this book</label><textarea id="b-note">${esc(s.note)}</textarea></div>
-    ${verses.length ? `<hr><div class="label">Related Scripture</div>${verses.map(v =>
-      `<div class="small" style="margin:4px 0"><a href="${youversion(v.y)}" target="_blank" rel="noopener">${esc(v.ref)}</a> <span class="muted">· ${esc(v.theme)}</span></div>`).join("")}` : ""}
-    ${s.started ? `<p class="small muted">Started ${nice(s.started)}${s.finished ? " · Finished " + nice(s.finished) : ""}</p>` : ""}
-    <button class="gold" style="width:100%;margin-top:12px" id="b-save">Save</button></div>`;
+    <div class="field" style="margin-top:18px"><label>Where I am</label><input id="b-prog" value="${esc(s.progress)}" placeholder="e.g. Chapter 4 or page 112"></div>
+    <div class="field"><div class="spread"><label style="margin:0 0 0 2px">Progress</label><b class="ref" id="b-pctv">${s.pct || 0}%</b></div>
+      <input id="b-pct" type="range" min="0" max="100" step="5" value="${s.pct || 0}"></div>
+    <div class="field"><label>My notes on this book</label><textarea id="b-note" placeholder="Key ideas, quotes, questions…">${esc(s.note)}</textarea></div>
+    ${verses.length ? `<div class="field"><label>Related Scripture</label><div class="row">${verses.map(v =>
+      `<a class="chip gold" href="${youversion(v.y)}" target="_blank" rel="noopener">${esc(v.ref)}</a>`).join("")}</div></div>` : ""}
+    ${s.started ? `<p class="xs muted">Started ${nice(s.started)}${s.finished ? " · Finished " + nice(s.finished) : ""}</p>` : ""}
+    <div class="row" style="margin-top:16px"><button style="flex:1" onclick="this.closest('.sheet').remove()">Close</button>
+      <button class="primary" style="flex:2" id="b-save">Save</button></div></div>`;
   document.body.appendChild(el);
   let status = s.status;
   el.querySelectorAll("[data-s]").forEach(btn => btn.onclick = () => {
     status = btn.dataset.s; el.querySelectorAll("[data-s]").forEach(x => x.classList.toggle("on", x === btn));
-    if (status === "done") { el.querySelector("#b-pct").value = 100; el.querySelector("#b-pctv").textContent = 100; }
+    if (status === "done") { el.querySelector("#b-pct").value = 100; el.querySelector("#b-pctv").textContent = "100%"; }
   });
-  el.querySelector("#b-pct").oninput = e => el.querySelector("#b-pctv").textContent = e.target.value;
+  el.querySelector("#b-pct").oninput = e => el.querySelector("#b-pctv").textContent = e.target.value + "%";
   el.querySelector("#b-save").onclick = () => {
     const pct = +el.querySelector("#b-pct").value;
     if (pct > 0 && status === "want") status = "reading";
     const rec = Object.assign({}, s, { status, pct, progress: el.querySelector("#b-prog").value.trim(), note: el.querySelector("#b-note").value.trim() });
     if (status !== "want" && !rec.started) rec.started = dkey();
     rec.finished = status === "done" ? (rec.finished || dkey()) : null;
-    S.books[id] = rec; save(); el.remove(); toast("Saved"); render();
+    S.books[id] = rec; save(); el.remove(); toast(status === "done" ? "Finished. Well done!" : "Saved"); rerender();
   };
 }
 
 // ---------- SETTINGS ----------
-function settings() {
-  $("#app").innerHTML = `
-    <h2>Settings</h2>
-    <div class="card">
-      <div class="label">ESV verse text</div>
-      <p class="small muted" style="margin:0 0 8px">Get a free personal key at <a href="https://api.esv.org" target="_blank" rel="noopener">api.esv.org</a> (create an account, then "Create an API key"). A key is already built in. Only paste one here if you replace it.</p>
-      <input id="s-key" value="${esc(S.settings.esvKey)}" placeholder="Built-in key in use. Paste a new one only to replace it." autocomplete="off" autocapitalize="off">
-      <p class="small muted">Scripture quotations are from the ESV® Bible, © 2001 by Crossway. Used by permission. All rights reserved.</p>
-    </div>
-    <div class="card">
-      <div class="label">You and your family</div>
-      <div class="field"><label>Your name</label><input id="s-name" value="${esc(S.settings.name)}"></div>
+function settings(_, el) {
+  el.innerHTML = `
+    <div class="eyebrow">Preferences</div><h1 class="title">Settings</h1><div style="height:14px"></div>
+    <div class="sec" style="margin-top:0"><h2>You &amp; your family</h2></div>
+    <div class="card flat">
+      <div class="field" style="margin-top:0"><label>Your name</label><input id="s-name" value="${esc(S.settings.name)}"></div>
       ${S.family.map(f => `<div class="field"><label>${f.id === "wife" ? "Wife" : "Child"}</label><input data-f="${f.id}" value="${esc(f.label)}"></div>`).join("")}
-      <p class="small muted">Tip: replace these with their names, like "Sarah (wife)."</p>
+      <p class="xs muted" style="margin:0">Tip: use their names, like "Sarah (wife)."</p>
     </div>
-    <button class="gold" style="width:100%;margin-bottom:14px" onclick="saveSettings()">Save settings</button>
-    <div class="card">
-      <div class="label">Back up your data</div>
-      <p class="small muted" style="margin:0 0 8px">Your notes and prayers live only on this phone. Export a backup now and then and save it to Files or iCloud Drive.</p>
-      <div class="row"><button onclick="exportData()">Export backup</button>
-        <label class="btn">Restore backup<input type="file" accept="application/json" style="display:none" onchange="importData(this.files[0])"></label></div>
+    <div class="sec"><h2>Scripture</h2></div>
+    <div class="card flat">
+      <div class="field" style="margin-top:0"><label>ESV API key</label>
+        <input id="s-key" value="${esc(S.settings.esvKey)}" placeholder="Built-in key in use" autocomplete="off" autocapitalize="off"></div>
+      <p class="xs muted" style="margin:0">A key is built in. Paste a new one from api.esv.org only to replace it.<br>Scripture quotations are from the ESV® Bible, © 2001 by Crossway. Used by permission. All rights reserved.</p>
     </div>
-    <div class="card">
-      <div class="label">Reminder links</div>
-      <p class="small muted" style="margin:0">Reminders open these pages: <br>5:00am → Today · 10:20am → Today (planning pause) · 8:30pm → Notes</p>
+    <button class="primary block" onclick="saveSettings()">Save settings</button>
+    <div class="sec"><h2>Backup</h2></div>
+    <div class="card flat">
+      <p class="small text2" style="margin:0 0 14px">Your notes, prayers, and progress live only on this phone. Export a backup now and then and save it to Files or iCloud Drive.</p>
+      <div class="row"><button style="flex:1" onclick="exportData()">${icon("download", 16, 2)} Export</button>
+        <label class="btn" style="flex:1">Restore<input type="file" accept="application/json" style="display:none" onchange="importData(this.files[0])"></label></div>
     </div>`;
 }
 function saveSettings() {
